@@ -10,6 +10,7 @@ Start a [Rattle](https://github.com/anthropics/rattle) library, review a contrac
 | --- | --- | --- |
 | Start a library with a proof and build target | [Rattle Init](init/) | `rattle-init packets --vscode` |
 | Compare what two library versions promise | [Rattle Contracts](contracts/) | `rattle-contracts diff before.rt after.rt` |
+| See contract changes on each pull request | [GitHub Action](contracts/README.md#show-contract-changes-on-pull-requests) | `uses: rattle-stack/tools@main` |
 | Read compiler failures and spot new ones | [Rattle Goals](goals/) | `rattle-goals --baseline old.log new.log` |
 | Edit Rattle and AnTT in VS Code | [Rattle and AnTT](vscode/) | Type `rtfn` in a `.rt` file or `atproofs` in a `.antt` file |
 
@@ -47,7 +48,7 @@ python3 contracts/rattle_contracts.py diff contracts/examples/before.rt contract
 +    8  }
 ```
 
-A caller asking for 16 slots no longer meets the precondition. A caller asking for six could receive seven under the new guarantee, even though today's function still returns six. The diff exits 1 for a change and 2 for an error. It compares declarations syntactically. A compiler check is still necessary.
+A caller asking for 16 slots no longer meets the precondition. A caller asking for six could receive seven under the new guarantee, even though today's function still returns six. The diff exits 1 for a change and 2 for an error. It compares declarations syntactically. A compiler check is still necessary. Add `--whole-file` to read ordinary crates with methods, generics and modules.
 
 The [math library](https://github.com/rattle-stack/core/tree/main/math) uses `f32`, `f64`, `MaybeNan` and AnTT imports. If you have adjacent Tools and Core checkouts, try the following from Tools.
 

@@ -1,0 +1,25 @@
+name: Rattle contract diff
+description: Show which Rattle contracts a pull request changes. Runs offline, with no compiler.
+inputs:
+  base:
+    description: Commit that the change starts from
+    default: ${{ github.event.pull_request.base.sha }}
+  head:
+    description: Commit to review
+    default: ${{ github.event.pull_request.head.sha }}
+  fail-on-change:
+    description: Set to true to fail the job if a contract changed or a file could not be read
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        BASE: ${{ inputs.base }}
+        HEAD: ${{ inputs.head }}
+        FAIL: ${{ inputs.fail-on-change }}
+        TOOL: ${{ github.action_path }}/contracts/pull_request.py
+      run: |
+        options=()
+        if [ "$FAIL" = true ]; then options+=(--fail-on-change); fi
+        python3 "$TOOL" "$BASE" "$HEAD" "${options[@]}" >> "$GITHUB_STEP_SUMMARY"
