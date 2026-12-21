@@ -6,7 +6,14 @@ import sys
 import unittest
 from pathlib import Path
 
-from rattle_contracts import ContractError, Parameter, compare, parse
+from rattle_contracts import (
+    ContractError,
+    Parameter,
+    compare,
+    compare_declarations,
+    outline,
+    parse,
+)
 
 HERE = Path(__file__).resolve().parent
 BEFORE = "examples/before.rt"
@@ -451,6 +458,109 @@ class CommandTests(unittest.TestCase):
                 self.assertIn(diagnostic, result.stderr)
                 self.assertNotIn(b"Traceback", result.stderr)
                 self.assertEqual(result.stdout, b"")
+
+
+
+WHOLE = """\
+#![never_panics]
+use std::vec::*;
+ghost { from std.List use map };
+ghost {
+    from specs.A use x' -- it's a } comment
+};
+
+const OPEN: char = '{';
+
+pub struct Heap<'a, T: Ord> {
+    items: &'a [T],
+    ghost ordered: { specs.heap items },
+}
+
+impl<'a, T: Ord> Heap<'a, T> {
+    #[inline(always)]
+    #[total]
+    pub(crate) fn get<const N: usize>(&self, at: usize) -> Option<&'a T>
+        where T: Copy
+        requires { at < length self.items } // a } comment
+        requires* owned { specs.owns self }
+        ensures result_ok { {- } -} result ≡ specs.get' self.items at }
+        total_if { b'{' ≡ b'{' }
+        panics_only_if { ⊥ }
+    {
+        match spec { _ => None }
+    }
+}
+
+mod inner {
+    async fn wait(ghost limit: { ℕ }, n: u8) canceled { n ≡ 0 } {}
+    #[cfg(unix)] fn same() {}
+    #[cfg(windows)] fn same() {}
+}
+"""
+
+
+class WholeFileTests(unittest.TestCase):
+    def test_reads_methods_generics_and_every_clause_kind(self):
+        functions, others = outline(WHOLE, "heap.rt")
+        method = functions[0]
+        self.assertEqual(method.name, "impl<'a, T: Ord> Heap<'a, T>::get")
+        self.assertEqual(
+            [(c.kind, c.label) for c in method.clauses],
+            [
+                ("requires", None),
+                ("requires*", "owned"),
+                ("ensures", "result_ok"),
+                ("total_if", None),
+                ("panics_only_if", None),
+            ],
+        )
+        self.assertEqual(method.signature.return_type, "Option<&'a T>")
+        self.assertEqual(method.signature.parameters[1], Parameter("at", "usize"))
+        self.assertIn("generics <const N: usize>", method.signature.attributes)
+        self.assertEqual(
+            [f.name for f in functions[1:]], ["inner::wait", "inner::same", "inner::same #2"]
+        )
+        self.assertEqual(
+            [d.kind for d in others],
+            ["mark", "use", "ghost", "ghost", "const", "struct", "impl", "mod"],
+        )
+
+    def assert_change(self, before, after, functions, others):
+        self.assertEqual(WHOLE.count(before), 1)
+        old, new = outline(WHOLE), outline(WHOLE.replace(before, after))
+        self.assertEqual([c.fields for c in compare(old[0], new[0])], functions)
+        self.assertEqual(
+            [(change, d.kind) for change, d in compare_declarations(old[1], new[1])], others
+        )
+
+    def test_reports_each_kind_of_edit(self):
+        self.assert_change("at < length", "at ≤ length", [("requires",)], [])
+        self.assert_change("{ ⊥ }", "{ ⊤ }", [("panics_only_if",)], [])
+        self.assert_change("requires* owned", "requires owned", [("requires", "requires*")], [])
+        self.assert_change("T: Copy", "T: Clone", [("attributes",)], [])
+        self.assert_change("specs.heap items", "⊤", [], [("modified", "struct")])
+        self.assert_change(
+            "std.List use map",
+            "std.Vec use map",
+            [],
+            [("removed", "ghost"), ("added", "ghost")],
+        )
+        self.assert_change("never_panics", "total", [], [("removed", "mark"), ("added", "mark")])
+
+    def test_ignores_bodies_comments_and_layout(self):
+        self.assert_change("_ => None", "_ => Some(1)", [], [])
+        self.assert_change("it's a } comment", "changed", [], [])
+        self.assert_change("{- } -} ", "", [], [])
+        self.assert_change("requires { at", "requires {\n  at", [], [])
+
+    def test_broken_files_still_fail_with_a_location(self):
+        for source in ("fn f() {", "fn f() }", "impl A { fn f() {}", "fn f() ensures { x {}"):
+            with self.subTest(source), self.assertRaisesRegex(ContractError, r"^a\.rt:1:\d+: "):
+                outline(source, "a.rt")
+
+    def test_strict_mode_is_unchanged(self):
+        with self.assertRaises(ContractError):
+            parse(WHOLE)
 
 
 if __name__ == "__main__":

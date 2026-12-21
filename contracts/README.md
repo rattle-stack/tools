@@ -156,7 +156,53 @@ assert source[clause.span.start.offset:clause.span.end.offset] == clause.text
 assert parse(old[0].as_stub()) == (old[0],)
 ```
 
-## Supported subset
+## Read complete source files
+
+The default reader accepts a small subset and rejects everything else. Add
+`--whole-file` for ordinary crates. It reads methods, generics, lifetimes,
+modules, macros and every kind of contract clause, including `total_if`,
+`panics_only_if`, `canceled`, `spec`, ghost parameters and starred clauses.
+
+```sh
+rattle-contracts list --whole-file src/lib.rt
+rattle-contracts diff --whole-file old.rt new.rt
+```
+
+Methods are named after their block, as in `impl<T> Stack<T>::push`. A repeated
+name gets a number, as in `same #2`. A diff also lists changed structs, traits,
+imports, macros and crate marks, because a ghost field or an import can alter
+what a clause means. Those need a review by hand.
+
+Types and clauses are compared as text. Contracts on closures and nested
+functions inside a body are not compared, and each diff says so. `show` prints
+a method without its `impl` block, so its stub is for reading only.
+
+## Show contract changes on pull requests
+
+Add this workflow to a Rattle repository. It writes the changed contracts to the
+job summary. It needs no compiler, secrets or write access.
+
+```yaml
+name: Contracts
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  diff:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: rattle-stack/tools@main
+```
+
+Pin a commit in place of `main` if you want fixed behavior. By default the job
+passes and leaves the decision to a reviewer. Set `fail-on-change: true` to fail
+it if a contract changed or a file could not be read.
+
+## Supported subset without `--whole-file`
 
 - One or more top-level functions, with simple `use` paths or grouped imports,
   ASCII names, optional `pub`, simple attributes like `#[total]`, named typed
