@@ -42,18 +42,58 @@ class Goal:
         return {"id": self.key, **asdict(self)}
 
 
+def _diagnostic_lines(lines: Iterable[str]) -> Iterator[str]:
+    """Join a wrapped statement or a run of solver comments, never two goals."""
+    indent = 0
+    started = False
+    statement: list[str] = []
+    comments: list[str] = []
+    for raw in lines:
+        line = _ANSI.sub("", raw.rstrip("\r\n"))
+        text = line.lstrip()
+        if statement:
+            if (len(line) - len(text) > indent and text and not text.startswith("--")
+                    and not _GOAL.match(line) and not _END.match(line)
+                    and (started or text.startswith("⟦"))):
+                statement.append(text.strip())
+                started = True
+                if "⟧" not in text:
+                    continue
+                yield " ".join(statement)
+                statement = []
+                continue
+            yield " ".join(statement)
+            statement = []
+
+        if text.startswith("--") and not text.startswith("-->"):
+            comments.append(text[2:].strip())
+            continue
+        if comments:
+            yield "-- " + " ".join(comments)
+            comments = []
+
+        match = _GOAL.match(line)
+        if match and (not match[3] or match[3].startswith("⟦") and "⟧" not in match[3]):
+            indent = len(line) - len(text)
+            started = bool(match[3])
+            statement = [line.rstrip()]
+        else:
+            yield line
+    if statement:
+        yield " ".join(statement)
+    if comments:
+        yield "-- " + " ".join(comments)
+
+
 def parse(lines: Iterable[str]) -> Iterator[Goal]:
     """Extract goals from an unprefixed terminal log, preserving their original order."""
     function = path = declaration = current = None
-    reading_values = False
-    for raw in lines:
-        line = _ANSI.sub("", raw.rstrip("\r\n"))
+    for line in _diagnostic_lines(lines):
         if header := _HEADER.match(line):
             if current is not None:
                 yield current
             function = header[1]
             path = declaration = current = None
-            reading_values = False
             continue
         if not function:
             continue
@@ -69,16 +109,11 @@ def parse(lines: Iterable[str]) -> Iterator[Goal]:
                 yield current
             current = Goal(function, path, declaration, match[1], int(match[2]),
                            match[3].split(" where ", 1)[0].strip())
-            reading_values = False
-        elif current is not None:
-            if not line.lstrip().startswith("--"):
-                reading_values = False
-                continue
-            if "hypotheses hold" in line or "goal fails" in line:
-                reading_values = True
-            if reading_values:
-                # These are solver values and can omit inputs. Never invent defaults.
-                current.reported_arguments.update(_VALUE.findall(line))
+        elif current is not None and line.startswith("--"):
+            marker = re.search(r"hypotheses hold|goal fails", line)
+            if marker:
+                # Discard notes before this goal's solver report and incomplete values.
+                current.reported_arguments.update(_VALUE.findall(line, marker.end()))
     if current is not None:
         yield current
 

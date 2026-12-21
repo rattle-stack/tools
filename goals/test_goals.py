@@ -56,3 +56,35 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertEqual(data["count"], 1)
         self.assertEqual(data["schema"], "rattle-goals/1")
+
+    def test_wrapped_goals_and_truncated_values(self):
+        fixture = FIXTURE.with_name("wrapped.log").read_text(encoding="utf-8")
+        self.assertFalse(fixture.endswith("\n"))
+        first, second = parse(fixture.splitlines(keepends=True))
+        self.assertEqual((first.name, first.line), ("lower", 7))
+        self.assertEqual((second.name, second.line), ("upper", 8))
+        for goal in (first, second):
+            self.assertEqual((goal.path, goal.declaration_line), ("src/sample.rt", 3))
+        self.assertEqual(first.statement, "⟦x ≤ result⟧")
+        self.assertEqual(second.statement, "⟦result ≤ y⟧")
+        self.assertEqual(first.reported_arguments, {"x": "12"})
+        self.assertEqual(second.reported_arguments, {"y": "5"})
+
+    def test_wrapping_preserves_identity_and_stops_at_boundaries(self):
+        original, = parse([HEADER, GOAL])
+        wrapped, = parse([HEADER, "    goal returns, line 10 : ⟦result",
+                          "      ≡ x⟧ where result = args.y", "      unrelated"])
+        self.assertEqual(original.key, wrapped.key)
+        partial, following = parse([HEADER, "    goal first, line 6 : ⟦x ≤",
+                                    GOAL, "  -- The hypotheses hold,", "",
+                                    "  -- `known.args.y` = `7`"])
+        self.assertEqual(partial.statement, "⟦x ≤")
+        self.assertEqual(following.record(), original.record())
+
+    def test_complete_pair_at_eof_and_missing_marker(self):
+        first, second = parse([HEADER, GOAL, "  -- The hypotheses hold,",
+                               "  -- `known.args.first` = ", GOAL,
+                               "  -- `27`, `known.args.stray` = `9`",
+                               "  -- The goal fails, at `known.args.last`", "  -- = `11`"])
+        self.assertEqual(first.reported_arguments, {})
+        self.assertEqual(second.reported_arguments, {"last": "11"})

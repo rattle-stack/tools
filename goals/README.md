@@ -74,6 +74,20 @@ Omit the second log to read the new diagnostic stream from stdin. Use `--baselin
 
 The `rattle-goal-diff/1` output contains `added`, `absent` and `retained` arrays, plus their `counts`. Retained pairs contain `before` and `after` records so line moves and different solver values remain visible. Matching uses path, function, goal name and statement. Duplicate occurrences match one-to-one in log order. A changed statement appears as an absent and a new goal. Absence alone does not prove a repair.
 
+## Wrapped diagnostics
+
+[wrapped.log](fixtures/wrapped.log) is synthetic. Its final argument is cut
+off and the file has no trailing newline.
+
+- A statement can start on the goal line or on the next, more deeply
+  indented line. From an opening `⟦` up to `⟧`, indented continuations are
+  joined with a space. Wrap between tokens. A new goal, diagnostic boundary,
+  blank or comment ends a partial statement.
+- Adjacent `--` lines form one comment block. After `hypotheses hold` or
+  `goal fails`, a binding can wrap around the equals sign. The argument
+  name and decimal value each need intact backticks. An incomplete pair
+  is ignored. A new block needs its own marker.
+
 ## Development
 
 Run `python3 -m unittest discover -v` in this folder. This independent project parses a human-readable diagnostic format, so recheck the fixtures when upgrading Rattle.

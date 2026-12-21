@@ -1,0 +1,12 @@
+error: `sample` has goals that its tactic doesn't prove
+ --> src/sample.rt:3:1
+    goal lower, line 7 : ⟦x ≤
+      result⟧ where x = args.x
+      -- The hypotheses hold, and the goal fails,
+      -- at `known.args.x` =
+      -- `12`, `known.args.extra` =
+    goal upper, line 8 :
+      ⟦result ≤ y⟧
+      -- `99`, `known.args.stray` = `3`
+      -- The hypotheses hold, and the goal fails,
+      -- at `known.args.y` = `5`, `known.args.z` = `1
