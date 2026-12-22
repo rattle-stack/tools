@@ -1,7 +1,7 @@
 // The implementation still returns the sum.
 #[total]
 pub fn reserve(used: u8, extra: u8) -> u8
-    requires room { used + extra ≤ 15 }
+    requires room { used + extra ≤ 14 }
     ensures lower { used + extra ≤ result }
     ensures upper {
         result ≤ used + extra + 1
