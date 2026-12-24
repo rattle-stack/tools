@@ -179,6 +179,8 @@ class VersionTests(unittest.TestCase):
         import rattle_upgrade
         self.assertNotEqual(rattle_upgrade._publisher("https://GitHub.com/a/b/releases/download/v1/archive.zip"),
                             rattle_upgrade._publisher("https://GitHub.com/other/b/releases/download/v1/archive.zip"))
+        self.assertEqual(rattle_upgrade._publisher("https://EXAMPLE.org/v1.0.0/archive.zip"),
+                         ("example.org", None, None))
 
     def test_registry_rejects_withdrawn_and_changed_pins(self):
         old, _ = release("a", "1.1.0", "pub fn before() {}", remote=True)

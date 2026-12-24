@@ -72,15 +72,17 @@ def _version(value):
     return tuple(int(i) for i in value.split("."))
 
 
-def _publisher(url):
+def _publisher(url: str) -> tuple[str, str | None, str | None]:
     location = urlsplit(url)
     host = location.hostname
+    if host is None:
+        raise ValueError("An HTTPS package needs a publisher host.")
     if host == "github.com":
         parts = location.path.split("/")
         if len(parts) < 7 or parts[3:5] != ["releases", "download"]:
             raise ValueError("Use a GitHub release URL with an identifiable owner and repository.")
         return host, parts[1].casefold(), parts[2].casefold()
-    return (host,)
+    return host, None, None
 
 
 def plan(args):
