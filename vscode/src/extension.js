@@ -2,10 +2,11 @@
 
 const vscode = require('vscode')
 const { analyze, completions, identify, indentation } = require('./language')
-const { MAX_LENGTH } = require('./scan')
+const { MAX_LENGTH, scan } = require('./scan')
 
 const selector = { language: 'rattle' }
 const source = 'RattleStack (structure only)'
+const delimiterIssues = new Set(['mismatched-close', 'unexpected-close', 'unclosed-delimiter'])
 
 function range(doc, span) {
   return new vscode.Range(doc.positionAt(span.start), doc.positionAt(span.end))
@@ -24,6 +25,7 @@ function activate(context) {
   const diagnostics = languages.createDiagnosticCollection('rattlestack-structure')
   const cache = new WeakMap()
   const pending = new Map()
+  const reportedVersion = new WeakMap()
 
   function snapshot(doc) {
     if (doc.isClosed || doc.languageId !== selector.language) return null
@@ -44,6 +46,7 @@ function activate(context) {
     if (doc.languageId !== selector.language) return
     cancel(doc)
     if (doc.isClosed || !workspace.getConfiguration('rattle', doc.uri).get('structuralDiagnostics', true)) {
+      reportedVersion.delete(doc)
       diagnostics.delete(doc.uri)
       return
     }
@@ -56,6 +59,7 @@ function activate(context) {
       code: 'size-limit', start: 0, end: 0,
       message: 'Skipped editor checks for a large or deeply nested document.',
     }]
+    reportedVersion.set(doc, doc.version)
     diagnostics.set(doc.uri, issues.map(issue => {
       const severity = issue.code === 'size-limit' ? vscode.DiagnosticSeverity.Information :
         issue.code === 'empty-clause' ? vscode.DiagnosticSeverity.Warning : vscode.DiagnosticSeverity.Error
@@ -93,6 +97,25 @@ function activate(context) {
       if (token.isCancellationRequested) return
       return (snapshot(doc)?.symbols ?? []).map(symbol => documentSymbol(doc, symbol))
     },
+    provideCodeActions(doc, _range, context, token) {
+      if (token.isCancellationRequested || reportedVersion.get(doc) !== doc.version) return
+      const model = snapshot(doc)
+      if (!model) return
+      const errors = model.problems.filter(problem => delimiterIssues.has(problem.code))
+      if (errors.length !== 1 || errors[0].code !== 'mismatched-close') return
+      const { start, end, replacement } = errors[0]
+      const diagnostic = context.diagnostics.find(d => d.source === source && d.code === 'mismatched-close' &&
+        d.message === errors[0].message && doc.offsetAt(d.range.start) === start && doc.offsetAt(d.range.end) === end)
+      if (!diagnostic) return
+
+      const fixed = scan(model.text.slice(0, start) + replacement + model.text.slice(end))
+      if (!fixed || fixed.problems.some(problem => delimiterIssues.has(problem.code))) return
+      const action = new vscode.CodeAction('Replace with ' + replacement, vscode.CodeActionKind.QuickFix)
+      action.diagnostics = [diagnostic]
+      action.edit = new vscode.WorkspaceEdit()
+      action.edit.replace(doc.uri, range(doc, { start, end }), replacement)
+      return [action]
+    },
     provideDocumentFormattingEdits(doc, options, token) {
       if (token.isCancellationRequested) return
       return indentation(snapshot(doc), options).map(edit =>
@@ -107,11 +130,15 @@ function activate(context) {
     languages.registerDefinitionProvider(selector, providers),
     languages.registerDocumentSymbolProvider(selector, providers),
     languages.registerDocumentFormattingEditProvider(selector, providers),
+    languages.registerCodeActionsProvider(selector, providers, {
+      providedCodeActionKinds: [vscode.CodeActionKind.QuickFix],
+    }),
     workspace.onDidOpenTextDocument(doc => refresh(doc)),
     workspace.onDidChangeTextDocument(event => refresh(event.document, true)),
     workspace.onDidCloseTextDocument(doc => {
       cancel(doc)
       cache.delete(doc)
+      reportedVersion.delete(doc)
       if (doc.languageId === selector.language) diagnostics.delete(doc.uri)
     }),
     workspace.onDidChangeConfiguration(event => {

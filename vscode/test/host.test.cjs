@@ -46,7 +46,7 @@ function host(...documents) {
       }
     },
   }
-  for (const name of ['CompletionItem', 'Hover', 'Definition', 'DocumentSymbol', 'DocumentFormattingEdit']) {
+  for (const name of ['CompletionItem', 'Hover', 'Definition', 'DocumentSymbol', 'DocumentFormattingEdit', 'CodeActions']) {
     languages['register' + name + 'Provider'] = (selector, handler, ...triggers) => {
       assert.equal(selector.language, 'rattle')
       if (name === 'CompletionItem') assert.deepEqual(triggers, ['[', '.', ':'])
@@ -74,6 +74,12 @@ function host(...documents) {
     'Keyword', 'Field', 'Property', 'Reference', 'Class', 'Enum', 'Interface', 'Module'].map((name, i) => [name, i]))
   const vscode = {
     languages, workspace, CompletionItemKind: kinds, SymbolKind: kinds,
+    CodeActionKind: { QuickFix: 'quickfix' },
+    CodeAction: class { constructor(title, kind) { Object.assign(this, { title, kind }) } },
+    WorkspaceEdit: class {
+      edits = []
+      replace(uri, range, newText) { this.edits.push({ uri, range, newText }) }
+    },
     DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2 },
     Range: class { constructor(start, end) { Object.assign(this, { start, end }) } },
     Diagnostic: class { constructor(range, message, severity) { Object.assign(this, { range, message, severity }) } },
@@ -118,10 +124,10 @@ function host(...documents) {
   }
 }
 
-test('loads all five providers for Rattle and leaves AnTT and other languages untouched', () => {
+test('loads all six providers for Rattle and leaves AnTT and other languages untouched', () => {
   const rt = document('fn f() {}'), proof = document('mod proofs {', 'antt'), js = document('[', 'javascript')
   const h = host(rt, proof, js)
-  assert.equal(h.providers.size, 5)
+  assert.equal(h.providers.size, 6)
   assert.deepEqual(h.markers.get(rt.uri), [])
   assert.equal(h.markers.size, 1)
   assert.equal(proof.reads + js.reads, 0)
@@ -156,6 +162,50 @@ test('on open, debounced edit, settings, close and dispose never leave stale res
   h.events.get('CloseTextDocument')(doc)
   h.settle()
   assert.equal(h.markers.size + h.timers.size, 0)
+  h.dispose()
+})
+
+test('quick fix replaces only the wrong closer and clears its diagnostic', () => {
+  for (const [text, wrong, replacement] of [
+    ['let slots = [1, 2)', ')', ']'],
+    ['let packet = ([1, 2), (3, 4));', ')', ']'],
+    ['let slots = ["([", 2)', ')', ']'],
+    ['let slots = [1, /* (] } */ 2)', ')', ']'],
+  ]) {
+    const doc = document(text)
+    const h = host(doc)
+    const provider = h.providers.get('CodeActions')
+    const [diagnostic] = h.markers.get(doc.uri)
+    const [action] = provider.provideCodeActions(doc, diagnostic.range, { diagnostics: [diagnostic] }, active)
+    assert.equal(action.kind, 'quickfix')
+    assert.equal(action.diagnostics[0], diagnostic)
+    assert.equal(action.edit.edits.length, 1)
+    const [edit] = action.edit.edits
+    assert.equal(edit.uri, doc.uri)
+    const start = doc.offsetAt(edit.range.start), end = doc.offsetAt(edit.range.end)
+    assert.equal(text.slice(start, end), wrong)
+    assert.equal(edit.newText, replacement)
+    h.edit(doc, text.slice(0, start) + edit.newText + text.slice(end))
+    h.settle()
+    assert.deepEqual(h.markers.get(doc.uri), [])
+    h.dispose()
+  }
+})
+
+test('quick fix declines stale and ambiguous delimiter diagnostics', () => {
+  const doc = document('let slots = [1, 2)')
+  const h = host(doc)
+  const provider = h.providers.get('CodeActions')
+  const [diagnostic] = h.markers.get(doc.uri)
+  h.edit(doc, '// moved\n' + doc.text)
+  assert.equal(provider.provideCodeActions(doc, diagnostic.range, { diagnostics: [diagnostic] }, active), undefined)
+  h.settle()
+  assert.equal(provider.provideCodeActions(doc, diagnostic.range, { diagnostics: [diagnostic] }, active), undefined)
+  h.edit(doc, 'let slots = ([1, 2)')
+  h.settle()
+  const [ambiguous] = h.markers.get(doc.uri)
+  assert.equal(ambiguous.code, 'mismatched-close')
+  assert.equal(provider.provideCodeActions(doc, ambiguous.range, { diagnostics: [ambiguous] }, active), undefined)
   h.dispose()
 })
 

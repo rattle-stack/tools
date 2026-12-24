@@ -22,8 +22,11 @@ function scan(text) {
   const operator = /::|->|=>|&&|\|\||==|!=|<=|>=/y
   let offset = 0
 
-  function issue(code, start, end, message) {
-    if (problems.length < MAX_DIAGNOSTICS) problems.push({ code, start, end, message })
+  function issue(code, start, end, message, replacement) {
+    if (problems.length >= MAX_DIAGNOSTICS) return
+    const problem = { code, start, end, message }
+    if (replacement) problem.replacement = replacement
+    problems.push(problem)
   }
 
   function at(regex) {
@@ -118,7 +121,7 @@ function scan(text) {
         issue('unexpected-close', start, offset, 'No opening delimiter matches ' + value + '.')
       } else if (closeFor.get(open.value) !== value) {
         issue('mismatched-close', start, offset, 'Expected ' + closeFor.get(open.value) +
-          ' to close ' + open.value + ', found ' + value + '.')
+          ' to close ' + open.value + ', found ' + value + '.', closeFor.get(open.value))
       }
       const close = add(start, value)
       if (open) {
