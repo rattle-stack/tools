@@ -87,6 +87,7 @@ If you have multiple Rattle tools installed, use `rattle-stack check --dry-run` 
 | Prepare a registry submission | [Publishing](init/PUBLISH.md) | `rattle-stack prepare --help` |
 | Change a pin or return to a prior release | [Upgrades and rollback](init/UPGRADE.md) | `rattle-stack upgrade --help` |
 | Drop a direct selection and keep shared dependencies | [Remove](init/REMOVE.md) | `rattle-stack remove bytes --dry-run` |
+| Build a locked project without downloading its packages | [Offline bundle](init/BUNDLE.md) | `rattle-stack bundle --archives downloads` |
 | Generate a project with an executable example | [Setup](init/SETUP.md) | `rattle-stack setup packets` |
 | Find state changes worth checking | [Explore](init/EXPLORE.md) | `rattle-stack explore .` |
 | Check a recorded state machine | [Model](init/MACHINE.md) | `rattle-stack model --help` |

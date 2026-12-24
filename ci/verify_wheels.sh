@@ -29,12 +29,14 @@ case "${2:-all}" in
     python ci/machine_consumer.py
     python ci/upgrade_consumer.py
     python ci/setup_consumer.py
+    python ci/bundle_consumer.py
     ;;
   all)
     python ci/native.py
     python ci/machine_consumer.py
     python ci/upgrade_consumer.py
     python ci/setup_consumer.py
+    python ci/bundle_consumer.py
     ;;
   *) echo "Unknown verification suite" >&2; exit 2 ;;
 esac

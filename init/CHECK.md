@@ -83,6 +83,11 @@ Bazel to check dependency resolution against its lock using
 Locked mode never creates a missing lock file. Bazel can still fetch
 dependencies, so a locked build can need network access.
 
+To build from archives you already hold, pass `--distdir DIR` with a
+folder prepared by [`rattle-stack bundle`](BUNDLE.md). Add
+`--no-download` to make a missing source archive fail the build. Both
+options also appear in the `--dry-run` preview.
+
 After a locked build the wrapper compares both files byte for byte with
 their pre-build digests. A changed, missing or linked lock makes the
 check fail, even if Bazel returned zero. Review the change before

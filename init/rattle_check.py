@@ -103,7 +103,19 @@ def _verify_unchanged(report: dict, before: dict[str, bytes]) -> None:
                       error=f"Locked build did not preserve both lockfiles. {exc}")
 
 
-def _command(target: str, dry_run: bool, locked: bool = False) -> list[str]:
+def _distdir(value: str) -> str:
+    """Resolve a prepared archive folder to the absolute path Bazel needs. Never create it."""
+    path = Path(value)
+    if path.is_symlink() or not path.is_dir():
+        raise ValueError("Use --distdir with an existing archive folder, such as the distdir of a bundle.")
+    resolved = str(path.resolve(strict=True))
+    if resolved.startswith("-") or any(ord(c) < 32 for c in resolved):
+        raise ValueError("Unsupported --distdir path.")
+    return resolved
+
+
+def _command(target: str, dry_run: bool, locked: bool = False, distdir: str | None = None,
+             no_download: bool = False) -> list[str]:
     home = os.environ.get("RATTLE_HOME")
     module = Path(home or "$RATTLE_HOME") / "rattle"
     if not dry_run:
@@ -120,6 +132,11 @@ def _command(target: str, dry_run: bool, locked: bool = False) -> list[str]:
     args[-1] = target
     if locked:
         args.insert(-1, "--lockfile_mode=error")
+    if distdir is not None:
+        args.insert(-1, "--distdir=" + distdir)
+    if no_download:
+        # Bazel still serves the repository cache and --distdir. Other fetches fail.
+        args.insert(-1, "--repository_disable_download")
     return ["bazel", *args]
 
 
@@ -180,6 +197,11 @@ def main(argv: list[str] | None = None) -> int:
     cli.add_argument("--target", action="append", help="one exact local Bazel label, e.g. //packets:wire")
     cli.add_argument("--locked", action="store_true",
                      help="check rattle.lock and require Bazel to use the existing MODULE.bazel.lock")
+    cli.add_argument("--distdir", action="append", metavar="DIR",
+                     help="look for pinned source archives in DIR before any download")
+    cli.add_argument("--no-download", action="store_true",
+                     help="fail instead of downloading a source archive that is missing from --distdir "
+                          "and Bazel's cache. Bazel still looks up registry metadata it has not cached")
     cli.add_argument("--dry-run", action="store_true", help="preview the command without running Bazel")
     cli.add_argument("--json", action="store_true", help="write a JSON summary to stdout and the build log to stderr")
     argv = sys.argv[1:] if argv is None else argv
@@ -190,9 +212,12 @@ def main(argv: list[str] | None = None) -> int:
         args = cli.parse_args(argv)
         if args.target and len(args.target) > 1:
             raise ValueError("Specify --target only once.")
+        if args.distdir and len(args.distdir) > 1:
+            raise ValueError("Specify --distdir only once.")
+        distdir = _distdir(args.distdir[0]) if args.distdir else None
         _check_locks(args.locked)
         target = report["target"] = _target(args.target[0] if args.target else None)
-        command = report["command"] = _command(target, args.dry_run, args.locked)
+        command = report["command"] = _command(target, args.dry_run, args.locked, distdir, args.no_download)
         if args.dry_run:
             report.update(status="dry_run", exit_code=0)
         else:
