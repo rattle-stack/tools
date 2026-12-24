@@ -117,6 +117,8 @@ def _directory(name, parent=None):
 @contextmanager
 def _binary_file(parent, name, flags, mode):
     """Own the raw descriptor even if creating or closing its stream fails."""
+    # 0o644 is deliberate. New files here are a project's starter sources, which a development
+    # container running as another user must be able to read. The umask can still narrow it.
     fd = os.open(name, flags, 0o644, dir_fd=parent)
     try:
         with os.fdopen(fd, mode, closefd=False) as stream:
