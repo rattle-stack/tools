@@ -71,7 +71,7 @@ function host(...documents) {
     }
   }
   const kinds = Object.fromEntries(['Constant', 'Operator', 'Variable', 'TypeParameter', 'Function', 'Struct',
-    'Keyword', 'Field', 'Reference', 'Class', 'Enum', 'Interface', 'Module'].map((name, i) => [name, i]))
+    'Keyword', 'Field', 'Property', 'Reference', 'Class', 'Enum', 'Interface', 'Module'].map((name, i) => [name, i]))
   const vscode = {
     languages, workspace, CompletionItemKind: kinds, SymbolKind: kinds,
     DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2 },
@@ -222,5 +222,33 @@ test('cancellation, large files and diagnostics-only opt-out are safe', () => {
   h.settle()
   assert.equal(h.markers.has(doc.uri), false)
   assert.equal(p.provideDocumentSymbols(doc, active)[0].name, 'hello')
+  h.dispose()
+})
+
+test('named clause symbols select labels and stay with their function', () => {
+  const clause = 'ensures kept {\n  result ≡ x\n}'
+  const text = [
+    'fn first(x: u32) -> u32',
+    '  requires ready { true }',
+    '  /* ensures commented { false } */',
+    '  ' + clause,
+    '{ x }',
+    'fn second(x: u32) -> u32',
+    '  ensures kept { true }',
+    '  ensures unfinished {',
+  ].join('\n')
+  const doc = document(text)
+  const h = host(doc)
+  const symbols = h.providers.get('DocumentSymbol').provideDocumentSymbols(doc, active)
+  assert.deepEqual(Array.from(symbols, s => s.name), ['first', 'second'])
+  assert.deepEqual(Array.from(symbols[0].children, s => s.name), ['ready', 'kept'])
+  assert.deepEqual(Array.from(symbols[1].children, s => s.name), ['kept'])
+  const [, named] = symbols[0].children
+  const slice = r => text.slice(doc.offsetAt(r.start), doc.offsetAt(r.end))
+  assert.equal(slice(named.range), clause)
+  assert.equal(slice(named.selectionRange), 'kept')
+  assert.equal(named.detail, 'ensures')
+  assert.equal(slice(symbols[1].children[0].range), 'ensures kept { true }')
+  assert.equal(doc.offsetAt(symbols[1].range.end), doc.offsetAt(symbols[1].children[0].range.end))
   h.dispose()
 })

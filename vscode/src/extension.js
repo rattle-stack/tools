@@ -11,6 +11,14 @@ function range(doc, span) {
   return new vscode.Range(doc.positionAt(span.start), doc.positionAt(span.end))
 }
 
+function documentSymbol(doc, symbol) {
+  const item = new vscode.DocumentSymbol(
+    symbol.name, symbol.detail, vscode.SymbolKind[symbol.kind], range(doc, symbol), range(doc, symbol.token)
+  )
+  if (symbol.children?.length) item.children = symbol.children.map(child => documentSymbol(doc, child))
+  return item
+}
+
 function activate(context) {
   const { languages, workspace } = vscode
   const diagnostics = languages.createDiagnosticCollection('rattlestack-structure')
@@ -83,9 +91,7 @@ function activate(context) {
     },
     provideDocumentSymbols(doc, token) {
       if (token.isCancellationRequested) return
-      return (snapshot(doc)?.symbols ?? []).map(symbol => new vscode.DocumentSymbol(
-        symbol.name, symbol.detail, vscode.SymbolKind[symbol.kind], range(doc, symbol), range(doc, symbol.token)
-      ))
+      return (snapshot(doc)?.symbols ?? []).map(symbol => documentSymbol(doc, symbol))
     },
     provideDocumentFormattingEdits(doc, options, token) {
       if (token.isCancellationRequested) return

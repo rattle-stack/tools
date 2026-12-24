@@ -84,6 +84,7 @@ function analyze(text) {
     const kind = declarations.get(value)
     if (kind && next?.kind === 'word' && next.value !== 'fn') {
       let end = next.end
+      const children = []
       let detail = value + ' ' + next.value
       if (value === 'fn') {
         let params, resultTuple, body, signatureEnd
@@ -94,7 +95,15 @@ function analyze(text) {
           else if (part.value === '(' && params?.close?.index === part.index - 2 &&
               tokens[part.index - 1]?.value === '->') resultTuple = part
           if (part.clauseHead) signatureEnd ??= part.start
-          if (part.clause) clauses.push(part)
+          if (part.clause) {
+            clauses.push(part)
+            const label = tokens[part.index - 1]
+            const head = tokens[part.index - 2]
+            if (part.close?.value === '}' && label.kind === 'word' && head?.clauseHead) {
+              children.push({ name: label.value, kind: 'Property', detail: part.clause,
+                token: label, start: head.start, end: part.close.end })
+            }
+          }
           if ((part.value === '{' && !part.clause) || part.value === ';') {
             body = part
             signatureEnd ??= part.start
@@ -103,7 +112,7 @@ function analyze(text) {
         }
         if (params && signatureEnd) {
           detail = text.slice(token.start, Math.min(signatureEnd, token.start + 180)).trim().replace(/\s+/g, ' ')
-          end = body?.close?.end ?? body?.end ?? next.end
+          end = body?.close?.end ?? body?.end ?? children.at(-1)?.end ?? next.end
           const scopeEnd = body?.close?.start ?? (body?.value === ';' ? body.start : to)
           const references = new Map()
           for (const arg of siblings(tokens, params.index + 1)) {
@@ -137,7 +146,7 @@ function analyze(text) {
         }
       }
       bind(next, kind, detail, from, to)
-      symbols.push({ name: next.value, kind, detail, token: next, start: token.start, end })
+      symbols.push({ name: next.value, kind, detail, token: next, start: token.start, end, children })
     }
     if (value === 'let') {
       const pattern = next?.value === 'mut' ? tokens[index + 2] : next
