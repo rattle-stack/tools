@@ -49,6 +49,10 @@ In Claude Code, the plugin adds the same server for the open project and a skill
 
 New projects from `rattle-stack new` and `setup` also carry an `AGENTS.md` with the same advice, so an agent without the plugin still finds the directory. Any agent can read the full list at [llms.txt](https://rattle-stack.github.io/registry/llms.txt).
 
+The server is listed on [Glama](https://glama.ai/mcp/servers/rattle-stack/tools), where you can browse its ten tools and see its quality score, and try it online with [MCP Inspector](https://glama.ai/mcp/inspector). It is also in the official MCP Registry as `io.github.rattle-stack/rattlestack`.
+
+[![rattlestack MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/rattle-stack/tools/badges/score.svg)](https://glama.ai/mcp/servers/rattle-stack/tools)
+
 ## Start a project offline
 
 ```sh
