@@ -103,6 +103,30 @@ def check(wheel_dir: Path):
     run("rattle-check", "--dry-run", "--json", cwd=clone)
     print("Verified relocation, vendor integrity and mixed module selection", sys.platform, sys.version)
 
+    # A bundle needs every pinned archive. A vendored module contributes its notices only.
+    shelf = root / "saved archives"
+    shelf.mkdir()
+    kit = root / "offline kit"
+    gap = json.loads(run("rattle-stack", "bundle", "--project", clone, "--archives", shelf, "--out", kit,
+                         "--json", status=2))
+    problem, = gap["problems"]
+    if (gap["status"], problem["module"], problem["problem"]) != ("incomplete", "rattlestack_core", "missing") \
+            or kit.exists():
+        raise ValueError(gap)
+    made = json.loads(run("rattle-stack", "bundle", "--project", "sender", "--archives", shelf, "--out", kit,
+                          "--json"))
+    package, = made["packages"]
+    notices = sorted(p.relative_to(kit).as_posix() for p in kit.rglob("*") if p.is_file())
+    if (made["status"], package["source"], package["files"]) != ("written", "vendored", len(planned["files"])) \
+            or notices != ["bundle.json", "licenses/sample_data-1.0.0/LICENSE", "licenses/sample_data-1.0.0/NOTICE"] \
+            or not (kit / "distdir").is_dir():
+        raise ValueError(made)
+    offline = json.loads(run("rattle-check", "--dry-run", "--distdir", kit / "distdir", "--no-download", "--json",
+                             cwd=root / "sender"))
+    if offline["command"][-3:-1] != ["--distdir=" + str((kit / "distdir").resolve()), "--repository_disable_download"]:
+        raise ValueError(offline)
+    print("Verified a vendored bundle, a reported missing archive and the offline build preview")
+
     no_reader = json.loads(run("rattle-stack", "preview", "--demo", "--json", status=2))
     if "rattle-contracts" not in no_reader.get("error", ""):
         raise ValueError("Preview should explain its optional reader")
