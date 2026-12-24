@@ -3,7 +3,7 @@
 Run the project and package commands without installing Python on the host. The image targets Linux on AMD64 and ARM64. It starts in `/work` as UID and GID 65532.
 
 ```sh
-image=ghcr.io/rattle-stack/tools:0.4.0
+image=ghcr.io/rattle-stack/tools:0.5.0
 docker run --rm --network none "$image" rattle-init --list
 ```
 
@@ -13,11 +13,20 @@ The numbered image tag pins a release. Use the published manifest digest in a re
 
 | Python distribution | Commands |
 | --- | --- |
-| [rattle-init 0.4.0](../init/) | `rattle-stack`, `rattle-init`, `rattle-add`, `rattle-pack`, `rattle-lock`, `rattle-check` |
+| [rattle-init 0.5.0](../init/) | `rattle-stack`, `rattle-init`, `rattle-add`, `rattle-pack`, `rattle-lock`, `rattle-check` |
 | [rattle-goals 0.3.1](../goals/) | `rattle-goals` |
-| [rattle-contracts 0.3.0](../contracts/) | `rattle-contracts` |
+| [rattle-contracts 0.3.1](../contracts/) | `rattle-contracts` |
 
 **Proof checking requires a separate Linux toolchain.** The container supports `rattle-check --dry-run`. For an actual build, install Bazel and the Rattle compiler as described in the [setup guide](../init/README.md#check-the-example-on-linux).
+
+## Try the game without mounting a directory
+
+```sh
+docker run --rm --read-only --network none "$image" rattle-stack demo
+docker run --rm --read-only --network none "$image" rattle-stack preview --demo
+```
+
+The game command compares recorded moves with four explicit rules. The preview compares two versions of a contract offline. The base image has the three Python packages. The [optional MCP SDK](../init/MCP.md) and external coding agents are separate installations.
 
 ## Explore the registry
 

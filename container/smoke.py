@@ -18,11 +18,20 @@ def main():
         raise RuntimeError("Expected a non-root user and /work as the working directory.")
     if shutil.which("bazel") or shutil.which("rattle"):
         raise RuntimeError("Unexpected build tool in the CLI image.")
-    for name, expected in (("rattle-init", "0.4.0"), ("rattle-goals", "0.3.1"), ("rattle-contracts", "0.3.0")):
+    for name, expected in (("rattle-init", "0.5.0"), ("rattle-goals", "0.3.1"), ("rattle-contracts", "0.3.1")):
         if version(name) != expected:
             raise RuntimeError(f"Expected {name} {expected}.")
 
     root = Path(tempfile.mkdtemp(dir="/tmp"))
+    replay = json.loads(run("rattle-stack", "demo", "--out", "vault", "--json", cwd=root))
+    if replay["witness"] != ["left", "right", "claim", "claim"]:
+        raise RuntimeError("Unexpected game replay")
+    run("rattle-stack", "model", "vault/machine.json", "--observed", "vault/fixed.json", cwd=root)
+    run("rattle-stack", "preview", "--demo", "--json", cwd=root)
+    run("rattle-stack", "setup", "frame_queue", "--with", "frames", "--with", "queue", cwd=root)
+    paths = json.loads(run("rattle-stack", "why", "bytes", "--json", cwd=root / "frame_queue"))
+    if paths["paths"] != [["frames", "binary", "bytes"]]:
+        raise RuntimeError("Unexpected transitive frame dependencies")
     run("rattle-init", "packet", cwd=root)
     (root / "MODULE.bazel").write_text('module(name = "sample", version = "1.0.0")\nbazel_dep(name = "rattle")\n')
     (root / "LICENSE").write_text("Local build fixture.\n")

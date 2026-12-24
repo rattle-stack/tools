@@ -1,4 +1,4 @@
 # Universal wheels verified against each package's release.
-rattle-init==0.4.0 --hash=sha256:96f4615fb185c449ff547a95ac2301d43d927d6662af43472a3049853fb47213
-rattle-contracts==0.3.0 --hash=sha256:be3854834f5cd9b8accf542c60fe89496d63188d20873ea1a75a7a8d54d7db26
+rattle-init==0.5.0 --hash=sha256:84b9461f4b16e76ad629dae1c8b466702337d7ad5b506cb7dc54d2f80fb064a2
+rattle-contracts==0.3.1 --hash=sha256:f5842253998a88ab66e135877bec74fc177488811e6a7b8ad958ad2c8cc1cb19
 rattle-goals==0.3.1 --hash=sha256:270fe59e0a524eb4e7340b63741d0bd8161e8f69f11fcdb1216d8d01e858b9a7

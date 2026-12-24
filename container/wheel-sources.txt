@@ -1,4 +1,4 @@
 # Exact public PyPI file URLs. The offline image checks the same hashes again.
-rattle-init @ https://files.pythonhosted.org/packages/2f/cb/8b81c9f143305141170527f73b56e21ef7c501027c574d9a20787e7da045/rattle_init-0.4.0-py3-none-any.whl --hash=sha256:96f4615fb185c449ff547a95ac2301d43d927d6662af43472a3049853fb47213
-rattle-contracts @ https://files.pythonhosted.org/packages/e8/fe/84e38a64c4ef1c7e7158a47d3badb5cb8c07eeeca118421c796d12e0164a/rattle_contracts-0.3.0-py3-none-any.whl --hash=sha256:be3854834f5cd9b8accf542c60fe89496d63188d20873ea1a75a7a8d54d7db26
+rattle-init @ https://files.pythonhosted.org/packages/ac/ce/5dfbb069d9ec288be8c2f244371a928fbcf7b031f1c6e166d5acc26e41c5/rattle_init-0.5.0-py3-none-any.whl --hash=sha256:84b9461f4b16e76ad629dae1c8b466702337d7ad5b506cb7dc54d2f80fb064a2
+rattle-contracts @ https://files.pythonhosted.org/packages/10/ee/6e92f81a88a594fd101462bae7b88a33bbf7be9e9fb3d2445b23acfa0787/rattle_contracts-0.3.1-py3-none-any.whl --hash=sha256:f5842253998a88ab66e135877bec74fc177488811e6a7b8ad958ad2c8cc1cb19
 rattle-goals @ https://files.pythonhosted.org/packages/88/58/83c8663d335c4f9999f235ab8a2426050a59c20b9358fcf3f0bb229db2be/rattle_goals-0.3.1-py3-none-any.whl --hash=sha256:270fe59e0a524eb4e7340b63741d0bd8161e8f69f11fcdb1216d8d01e858b9a7

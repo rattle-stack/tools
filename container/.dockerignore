@@ -3,6 +3,6 @@
 !smoke.py
 !wheels/
 wheels/**
-!wheels/rattle_init-0.4.0-py3-none-any.whl
+!wheels/rattle_init-0.5.0-py3-none-any.whl
 !wheels/rattle_goals-0.3.1-py3-none-any.whl
-!wheels/rattle_contracts-0.3.0-py3-none-any.whl
+!wheels/rattle_contracts-0.3.1-py3-none-any.whl
