@@ -17,8 +17,8 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/rattle-stack/tools
-  VERSION: "0.5.0"
-  PREVIOUS_VERSION: "0.4.0"
+  VERSION: "0.6.0"
+  PREVIOUS_VERSION: "0.5.0"
 
 jobs:
   build:

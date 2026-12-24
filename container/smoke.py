@@ -18,7 +18,7 @@ def main():
         raise RuntimeError("Expected a non-root user and /work as the working directory.")
     if shutil.which("bazel") or shutil.which("rattle"):
         raise RuntimeError("Unexpected build tool in the CLI image.")
-    for name, expected in (("rattle-init", "0.5.0"), ("rattle-goals", "0.3.1"), ("rattle-contracts", "0.3.1")):
+    for name, expected in (("rattle-init", "0.6.0"), ("rattle-goals", "0.3.1"), ("rattle-contracts", "0.3.1")):
         if version(name) != expected:
             raise RuntimeError(f"Expected {name} {expected}.")
 

@@ -3,7 +3,7 @@
 Run the project and package commands without installing Python on the host. The image targets Linux on AMD64 and ARM64. It starts in `/work` as UID and GID 65532.
 
 ```sh
-image=ghcr.io/rattle-stack/tools:0.5.0
+image=ghcr.io/rattle-stack/tools:0.6.0
 docker run --rm --network none "$image" rattle-init --list
 ```
 
@@ -13,7 +13,7 @@ The numbered image tag pins a release. Use the published manifest digest in a re
 
 | Python distribution | Commands |
 | --- | --- |
-| [rattle-init 0.5.0](../init/) | `rattle-stack`, `rattle-init`, `rattle-add`, `rattle-pack`, `rattle-lock`, `rattle-check` |
+| [rattle-init 0.6.0](../init/) | `rattle-stack`, `rattle-init`, `rattle-add`, `rattle-pack`, `rattle-lock`, `rattle-check` |
 | [rattle-goals 0.3.1](../goals/) | `rattle-goals` |
 | [rattle-contracts 0.3.1](../contracts/) | `rattle-contracts` |
 
