@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 import rattle_add
+import rattle_bundle
 import rattle_check
 import rattle_demo
 import rattle_doctor
@@ -194,6 +195,7 @@ def make_parser():
     rattle_explore.register(sub)
     rattle_upgrade.register(sub)
     rattle_remove.register(sub)
+    rattle_bundle.register(sub)
     rattle_setup.register(sub)
     rattle_demo.register(sub)
     rattle_stack_mcp.register(sub)
@@ -246,6 +248,10 @@ def run(args):
         return rattle_upgrade.run(args)
     if args.action == "remove":
         return rattle_remove.run(args)
+    if args.action == "bundle":
+        if args.index:
+            raise ValueError("Omit --index when bundling local archives.")
+        return rattle_bundle.run(args)
     if args.action == "prepare":
         if args.index:
             raise ValueError("Omit --index when preparing an offline submission.")

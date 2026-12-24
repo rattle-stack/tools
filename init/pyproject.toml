@@ -41,7 +41,7 @@ py-modules = [
     "rattle_init", "rattle_add", "rattle_check", "rattle_catalog", "rattle_pack",
     "rattle_lock", "rattle_vendor", "rattle_stack", "rattle_inspect", "rattle_publish",
     "rattle_doctor", "rattle_preview", "rattle_machine", "rattle_explore", "rattle_agent", "rattle_upgrade",
-    "rattle_setup", "rattle_demo", "rattle_stack_mcp", "rattle_remove",
+    "rattle_setup", "rattle_demo", "rattle_stack_mcp", "rattle_remove", "rattle_bundle",
 ]
 
 [tool.setuptools.package-data]

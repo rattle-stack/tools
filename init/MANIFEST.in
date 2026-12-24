@@ -1,5 +1,5 @@
 include CHECK.md DOCTOR.md MACHINE.md PACKAGES.md PREVIEW.md PUBLISH.md REGISTRY.md test_*.py
-include EXPLORE.md UPGRADE.md SETUP.md MCP.md REMOVE.md
+include EXPLORE.md UPGRADE.md SETUP.md MCP.md REMOVE.md BUNDLE.md
 recursive-include examples/reward_game *.rt *.json *.py *.md
 include examples/sample_data/rattle-package.json
 include examples/sample_data/MODULE.bazel
