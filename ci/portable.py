@@ -72,6 +72,16 @@ def check(wheel_dir: Path):
     report = json.loads(run("rattle-lock", "--project", "app", "--json"))
     if report["closure"] != ["binary", "bytes", "linear", "math"]:
         raise ValueError(report)
+    # A direct byte import can be dropped while the packet reader still needs it.
+    app = root / "app"
+    run("rattle-stack", "add", "--help")
+    run("rattle-add", "--project", app, "bytes")
+    plan = json.loads(run("rattle-stack", "remove", "bytes", "--json", cwd=app))
+    result = json.loads(run("rattle-stack", "remove", "bytes", "--json", "--apply",
+                            "--expect-plan", plan["plan_sha256"], cwd=app))
+    if result["paths"] != [["binary", "bytes"]] or result["pruned"]:
+        raise ValueError("The indirect bytes target should remain reachable")
+    run("rattle-stack", "lock", "--check", cwd=app)
     run("rattle-init", "receiver", "--with", "binary")
     app = root / "receiver"
     command = ("rattle-add", "--project", app, "--catalog", catalog, "wire", "--json")

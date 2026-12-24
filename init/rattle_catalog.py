@@ -289,7 +289,13 @@ local_path_override(
         limit = 64 * 1024 * 1024
         with _regular(archive, limit) as stream:
             payload = stream.read(limit + 1)
-        if len(payload) > limit or sha256(payload).hexdigest() != self.sha256:
+        return self.verified_bytes(payload)
+
+    def verified_bytes(self, payload: bytes) -> dict[str, bytes]:
+        """Verify a bounded in-memory copy, including the source inventory."""
+        if not self.url.endswith(".zip"):
+            raise ValueError("A source ZIP catalog is required.")
+        if len(payload) > 64 * 1024 * 1024 or sha256(payload).hexdigest() != self.sha256:
             raise ValueError("The adjacent ZIP does not match the catalog SHA-256.")
         # Parse exactly the bytes we hashed, even if the author replaces the ZIP.
         sources = _check_zip(BytesIO(payload), self.strip_prefix, self.files)

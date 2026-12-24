@@ -92,16 +92,20 @@ def _sources(side, spec, catalog, archive):
         archive = catalog.parent / spec.url[2:]
     elif archive is None:
         raise ValueError(f"Pass --{side}-zip PATH for the HTTPS release. Preview never downloads files.")
+    validate_release(spec, side)
+    try:
+        return spec.verified_zip(archive)
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"Cannot verify {side} ZIP. {exc}") from exc
+
+
+def validate_release(spec, side):
     if not spec.files:
         raise ValueError(f"The {side} catalog needs a complete file inventory.")
     if spec.module == "rattlestack_core":
         expected = _reviewed_core(spec.version)
         if expected and set(spec.libraries) != set(expected["libraries"]):
             raise ValueError(f"Use the complete {side} Core catalog, not a selection from a lock.")
-    try:
-        return spec.verified_zip(archive)
-    except (OSError, ValueError) as exc:
-        raise ValueError(f"Cannot verify {side} ZIP. {exc}") from exc
 
 
 def inputs(args):
@@ -220,6 +224,13 @@ def _caller(root, spec, members, report):
             "scope": "Text matches only. Aliases and other files may be missed. Comments may match."}
 
 
+def release_diff(api, before, old, after, new):
+    if before.module != after.module or before.version == after.version:
+        raise ValueError("Select two distinct versions of the same module.")
+    return dict(module=before.module, before=_identity(before), after=_identity(after),
+                exports=exports(before, after), **compare_files(api, old, new))
+
+
 def compare(args):
     api = reader()
     root = _one(args.preview_project, "project")
@@ -232,8 +243,7 @@ def compare(args):
                                       {"src/lib.rt": DEMO_AFTER.encode()}))
     else:
         before, old, after, new = inputs(args)
-        report.update(module=before.module, before=_identity(before), after=_identity(after),
-                      exports=exports(before, after), **compare_files(api, old, new))
+        report.update(release_diff(api, before, old, after, new))
         if root:
             report["caller"] = _caller(root, before, old, report)
     return report

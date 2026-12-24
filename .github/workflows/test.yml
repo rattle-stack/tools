@@ -30,6 +30,7 @@ jobs:
           python ci/check_installed.py
           python ci/upgrade_consumer.py --prepare-only
           python ci/machine_consumer.py --prepare-only
+          bash ci/verify_mcp.sh
           rattle-stack doctor --json
           rattle-stack prepare init/examples/sample_data/rattle-package.json --source https://github.com/rattle-stack/tools --author RattleStack --license Apache-2.0 --prefix sample --out "$RUNNER_TEMP/submission"
           rattle-pack init/examples/sample_data/rattle-package.json --out "$RUNNER_TEMP/sample-data"

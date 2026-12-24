@@ -29,6 +29,18 @@ One chest pays twice. The demo compares two recordings with the same four rules,
 
 [Map an existing project](init/EXPLORE.md) · [Check a state machine](init/MACHINE.md) · [Preview an upgrade](init/PREVIEW.md) · [Install the VS Code extension](vscode/)
 
+## Connect an AI coding assistant
+
+The optional [MCP server](init/MCP.md) exposes ten read-only tools over stdio. Share a reviewed project lock, selected files or package releases. The assistant can ask why a dependency is present, compare old and new contracts or replay a failed model check.
+
+```sh
+python3 -m pip install "rattle-init[mcp]==0.5.0"
+rattle-stack demo --out vault
+rattle-stack mcp --root vault --input machine.json --input broken.json --input fixed.json --describe
+```
+
+Review the scope before connecting your client. [See the Codex and VS Code examples](init/MCP.md#connect-a-client). The server uses an in-memory snapshot. It cannot run a build, launch an agent or change your files.
+
 ## Start a project offline
 
 ```sh
@@ -74,9 +86,11 @@ If you have multiple Rattle tools installed, use `rattle-stack check --dry-run` 
 | Compare two packages offline | [Upgrade preview](init/PREVIEW.md) | `rattle-stack preview --demo` |
 | Prepare a registry submission | [Publishing](init/PUBLISH.md) | `rattle-stack prepare --help` |
 | Change a pin or return to a prior release | [Upgrades and rollback](init/UPGRADE.md) | `rattle-stack upgrade --help` |
+| Drop a direct selection and keep shared dependencies | [Remove](init/REMOVE.md) | `rattle-stack remove bytes --dry-run` |
 | Generate a project with an executable example | [Setup](init/SETUP.md) | `rattle-stack setup packets` |
 | Find state changes worth checking | [Explore](init/EXPLORE.md) | `rattle-stack explore .` |
 | Check a recorded state machine | [Model](init/MACHINE.md) | `rattle-stack model --help` |
+| Give a client read-only project tools | [MCP server](init/MCP.md) | `rattle-stack mcp --root . --describe` |
 | Start a library with a proof and build target | [Rattle Init](init/) | `rattle-init packets --vscode` |
 | Add a [Core library](https://github.com/rattle-stack/core/releases/tag/v0.3.0) to a generated project | [Rattle Add](init/README.md#select-libraries) | `rattle-add binary --dry-run` |
 | Share a Rattle library with other developers | [Rattle Pack](init/PACKAGES.md) | `rattle-pack rattle-package.json --list` |

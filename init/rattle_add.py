@@ -233,7 +233,7 @@ def _exists(directory, name: str) -> bool:
     return found
 
 
-def _vendor_destination(root: Path, spec: Catalog, resuming: bool) -> Path | None:
+def _vendor_destination(root: Path, spec: Catalog) -> Path | None:
     path = Path(spec.vendor_path)
     with _directory(root) as project:
         if not _exists(project, "vendor"):
@@ -241,8 +241,8 @@ def _vendor_destination(root: Path, spec: Catalog, resuming: bool) -> Path | Non
         with _directory("vendor", project) as vendor:
             if not _exists(vendor, path.name):
                 return path
-    if not resuming:
-        raise ValueError(f"{spec.vendor_path} already exists. Review it before adding this package.")
+    # A prior removal can leave a source tree to reuse. Verify the full byte
+    # inventory and module identity before an edit may depend on this tree.
     verify_vendor(root, spec.module, spec.version, spec.files)
     return None
 
@@ -327,7 +327,7 @@ class Edit:
         resuming = _exists(root, PENDING)
         if resuming and _read(root / PENDING) != receipt:
             raise ValueError("A different package edit is unfinished. Repeat the original "
-                             "add, upgrade or rollback command with the same catalog and selection.")
+                             "add, remove, upgrade or rollback command with the same inputs.")
         before = {}
         expected = {**current.bazel_files(), "rattle.lock": current.lock_text()}
         for name, original in expected.items():
@@ -341,8 +341,7 @@ class Edit:
                 after[name] = after[name].replace("\n", "\r\n")
         vendor = None
         if sources is not None:
-            # An explicit version switch may reuse an older tree after checking every byte.
-            vendor = _vendor_destination(root, item.spec, resuming or operation != "add")
+            vendor = _vendor_destination(root, item.spec)
             attrs = ".gitattributes"
             if _exists(root, attrs):
                 if _lf(_read(root / attrs)).rstrip().split("\n")[-1] != "vendor/** -text":

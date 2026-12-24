@@ -20,14 +20,18 @@ for tool in ("contracts", "goals", "init"):
     equal(pkg.metadata["License-Expression"], "Apache-2.0", f"Check license for {tool}")
     equal(set(pkg.metadata.get_all("License-File") or []), {"LICENSE", "NOTICE"}, "Missing license files")
     if tool == "init":
-        equal(pkg.metadata.get_all("Provides-Extra"), ["preview"], "Unexpected extras")
+        equal(sorted(pkg.metadata.get_all("Provides-Extra")), ["mcp", "preview"], "Unexpected extras")
         for file in (folder / "examples/reward_game").iterdir():
             if file.suffix in {".py", ".json", ".md"}:
                 equal(pkg.locate_file(f"rattle_demo_data/{file.name}").read_bytes(), file.read_bytes(),
                       f"Incorrect demo resource {file.name}")
         deps = [r.replace(" ", "").replace("'", '"') for r in (pkg.requires or [])]
-        expected_reader = distribution("rattle-contracts").version
-        equal(deps, [f'rattle-contracts=={expected_reader};extra=="preview"'], "Incorrect preview dependency")
+        expected = [f'{dep};extra=="{extra}"' for extra, group in meta["optional-dependencies"].items()
+                    for dep in group]
+        equal(sorted(deps), sorted(expected), "Unexpected or nonoptional dependency in Init")
+        for reader in ("rattle-contracts", "rattle-goals"):
+            if reader + "==" + distribution(reader).version not in meta["optional-dependencies"]["mcp"]:
+                raise ValueError(f"Wrong MCP companion package {reader}")
     else:
         equal(pkg.requires or [], [], f"Unexpected dependencies in {tool}")
     for name in ("LICENSE", "NOTICE"):

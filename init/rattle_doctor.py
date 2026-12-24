@@ -114,7 +114,7 @@ def _project(root, locked, checks):
     if _entry(root, directory=True) != "ok" or _entry(root / "MODULE.bazel") != "ok":
         return problem("project", "Select a real project root containing a regular MODULE.bazel.")
     if _entry(root / rattle_lock.PENDING) != "missing":
-        return problem("project", "A package edit is unfinished. Review it and repeat the original add command.")
+        return problem("project", "A package edit is unfinished. Review it and repeat the original edit command.")
     lock = _entry(root / "rattle.lock")
     project = {"layout": "custom", "status": "ok"}
     if lock == "missing":

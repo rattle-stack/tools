@@ -20,7 +20,7 @@ def require_finished(root: Path) -> None:
     except FileNotFoundError:
         return
     raise ValueError(f"Unfinished package edit ({PENDING}). Review the changes and repeat "
-                     "the original add, upgrade or rollback command with --apply.")
+                     "the original add, remove, upgrade or rollback command with --apply.")
 
 
 def read_text(path: Path) -> str:

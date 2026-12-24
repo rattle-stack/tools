@@ -20,9 +20,11 @@ import rattle_inspect
 import rattle_init
 import rattle_lock
 import rattle_machine
+import rattle_stack_mcp
 import rattle_pack
 import rattle_preview
 import rattle_publish
+import rattle_remove
 import rattle_setup
 import rattle_upgrade
 from rattle_catalog import _unique, parse_catalog
@@ -77,7 +79,12 @@ def parse(raw):
 
 
 def read_index(index):
-    doc = parse(fetch(index, "index.json"))
+    return index_records(fetch(index, "index.json"))
+
+
+def index_records(raw):
+    """Parse the same validated metadata for CLI and read-only local clients."""
+    doc = parse(raw)
     if (doc.get("schema") != "rattlestack-index/1" or not isinstance(doc.get("packages"), list)
             or not isinstance(doc.get("modules"), dict)):
         raise ValueError("Unsupported RattleStack index.")
@@ -134,7 +141,7 @@ def lookup(items, selector):
     return row, version or row["version"]
 
 
-def verified_catalog(index, modules, row, version):
+def verified_catalog(index, modules, row, version, *, loader=None):
     module = row["module"]
     info = modules[module]
     if row["source"] != info["source"] or row["id"] != info["short"] + "-" + row["name"].replace("_", "-"):
@@ -144,7 +151,8 @@ def verified_catalog(index, modules, row, version):
     available = info["versions"]
     if version not in available or row["name"] not in available[version]["exports"]:
         raise ValueError(f"Unknown version for {row['id']}.")
-    raw, spec = get_release(index, modules, module, version)
+    raw, spec = (get_release(index, modules, module, version) if loader is None
+                 else loader(module, version))
     if version == row["version"] and (row["artifact"] != {"sha256": spec.sha256, "url": spec.url}
                                       or row["target"] != spec.libraries[row["name"]].label):
         raise ValueError("Current listing conflicts with the release catalog.")
@@ -152,9 +160,13 @@ def verified_catalog(index, modules, row, version):
 
 
 def get_release(index, modules, module, version):
+    raw = fetch(index, f"modules/{field(module, MODULE)}/{field(version, VERSION)}/catalog.json")
+    return validate_catalog_bytes(raw, modules, module, version)
+
+
+def validate_catalog_bytes(raw, modules, module, version):
     info = modules[module]
     available = info["versions"]
-    raw = fetch(index, f"modules/{field(module, MODULE)}/{field(version, VERSION)}/catalog.json")
     if sha256(raw).hexdigest() != available[version]["catalog_sha256"]:
         raise ValueError("Catalog checksum mismatch. No project changes were made.")
     doc = parse(raw)
@@ -181,8 +193,10 @@ def make_parser():
     rattle_machine.register(sub)
     rattle_explore.register(sub)
     rattle_upgrade.register(sub)
+    rattle_remove.register(sub)
     rattle_setup.register(sub)
     rattle_demo.register(sub)
+    rattle_stack_mcp.register(sub)
     search = sub.add_parser("search", help="search names, authors, descriptions and tags")
     search.add_argument("terms", nargs="*")
     search.add_argument("--json", action="store_true")
@@ -220,6 +234,8 @@ def run(args):
         return rattle_setup.run(args)
     if args.action == "demo":
         return rattle_demo.run(args)
+    if args.action == "mcp":
+        return rattle_stack_mcp.run(args)
     if args.action == "preview":
         return rattle_preview.run(args)
     if args.action == "model":
@@ -228,6 +244,8 @@ def run(args):
         return rattle_explore.run(args)
     if args.action in ("upgrade", "rollback"):
         return rattle_upgrade.run(args)
+    if args.action == "remove":
+        return rattle_remove.run(args)
     if args.action == "prepare":
         if args.index:
             raise ValueError("Omit --index when preparing an offline submission.")

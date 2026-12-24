@@ -19,6 +19,10 @@ and inspect all the evidence yourself.
 
 [One-command setup](https://github.com/rattle-stack/tools/blob/main/init/SETUP.md) · [Project exploration](https://github.com/rattle-stack/tools/blob/main/init/EXPLORE.md) · [State machines](https://github.com/rattle-stack/tools/blob/main/init/MACHINE.md) · [Upgrades and rollback](https://github.com/rattle-stack/tools/blob/main/init/UPGRADE.md)
 
+For a read-only connection to a coding assistant, install `rattle-init[mcp]`
+and follow the [MCP guide](https://github.com/rattle-stack/tools/blob/main/init/MCP.md).
+This optional extra installs the official MCP SDK and both companion readers.
+
 [Compare two releases before you upgrade](https://github.com/rattle-stack/tools/blob/main/init/PREVIEW.md).
 Install `rattle-init[preview]` and run `rattle-stack preview --demo` to see
 how a caller can lose a guarantee even when the implementation stays identical.
