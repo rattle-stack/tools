@@ -96,6 +96,27 @@ class InitTests(unittest.TestCase):
         for word in ("`upgrade`", "`remove`", "`--apply`", "rattle-stack lock --check", "rattle-stack check --dry-run"):
             self.assertIn(word, text)
 
+    def test_package_name_launch_reaches_the_mcp_server_only_with_a_root(self):
+        import rattle_stack
+        launch = ["rattle-init", "mcp", "--root", str(self.work), "--describe"]
+        with patch.object(sys, "argv", launch), patch.object(rattle_stack, "main", return_value=7) as server:
+            self.assertEqual(rattle_init.main(), 7)
+        server.assert_called_once_with(launch[1:])
+        with patch.object(sys, "argv", ["rattle-init", "mcp", "--root=" + str(self.work)]), \
+                patch.object(rattle_stack, "main", return_value=0) as server:
+            self.assertEqual(rattle_init.main(), 0)
+        server.assert_called_once()
+        # A project may still be called mcp, from either command.
+        with patch.object(rattle_stack, "main") as server:
+            out = io.StringIO()
+            with patch.object(sys, "argv", ["rattle-init", "mcp", "--dry-run"]), contextlib.redirect_stdout(out):
+                self.assertEqual(rattle_init.main(), 0)
+            self.assertIn("Would create //:mcp", out.getvalue())
+            self.assertIn("Would create //:mcp", self.invoke("mcp", "--dry-run"))
+            self.invoke("mcp", "--root", ".", expect=2)
+        server.assert_not_called()
+        self.assertEqual(list(self.work.iterdir()), [])
+
     def test_dry_run_lists_exact_files_without_creating_anything(self):
         preview = self.invoke("--vscode", "packet_2", "--dry-run")
         self.assertEqual(list(self.work.iterdir()), [])

@@ -28,6 +28,7 @@ jobs:
           python -m pip wheel --no-deps ./goals ./contracts ./init -w "$RUNNER_TEMP/wheels"
           python -m pip install --no-index --no-deps "$RUNNER_TEMP"/wheels/*.whl
           python ci/check_installed.py
+          python ci/check_server_json.py
           python ci/upgrade_consumer.py --prepare-only
           python ci/machine_consumer.py --prepare-only
           python ci/bundle_consumer.py --prepare-only

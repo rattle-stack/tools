@@ -1,0 +1,63 @@
+name: List the MCP server in the MCP Registry
+# Run by hand after the matching rattle-init version is on PyPI. The registry
+# checks ownership twice: this workflow's GitHub identity covers the
+# io.github.rattle-stack namespace, and the PyPI description of that version
+# must carry the mcp-name line from init/README.md.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish init/server.json. Leave off to validate only
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mcp-registry
+  cancel-in-progress: false
+
+env:
+  MCP_PUBLISHER_VERSION: v1.8.42
+
+jobs:
+  registry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check that server.json matches this checkout and the published package
+        run: python3 -B ci/check_server_json.py --published
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+      - name: Validate server.json
+        working-directory: init
+        run: ../mcp-publisher validate
+      - name: Sign in with this workflow's GitHub identity
+        if: inputs.publish && github.ref == 'refs/heads/main'
+        working-directory: init
+        run: ../mcp-publisher login github-oidc
+      - name: Publish
+        if: inputs.publish && github.ref == 'refs/heads/main'
+        working-directory: init
+        run: ../mcp-publisher publish

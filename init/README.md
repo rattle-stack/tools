@@ -8,7 +8,7 @@ independently versioned packages in the same project.
 ## Start here
 
 ```sh
-python3 -m pip install "rattle-init[preview]==0.5.0"
+python3 -m pip install "rattle-init[preview]==0.6.0"
 rattle-stack demo
 rattle-stack setup telemetry --with frames --with queue
 ```
@@ -41,7 +41,7 @@ how a caller can lose a guarantee even when the implementation stays identical.
 [Browse the registry](https://rattle-stack.github.io/registry/) · [CLI guide](https://github.com/rattle-stack/tools/blob/main/init/REGISTRY.md) · [Publish a package](https://github.com/rattle-stack/tools/blob/main/init/PUBLISH.md) · [Diagnose setup](https://github.com/rattle-stack/tools/blob/main/init/DOCTOR.md)
 
 ```sh
-python3 -m pip install "rattle-init==0.5.0"
+python3 -m pip install "rattle-init==0.6.0"
 rattle-stack doctor
 rattle-stack search packet
 rattle-stack show core-binary
@@ -62,7 +62,7 @@ Use Python 3.11+ in a virtual environment. The commands below run without
 a compiler and need no network access after installation.
 
 ```sh
-python3 -m pip install "rattle-init==0.5.0"
+python3 -m pip install "rattle-init==0.6.0"
 rattle-init --list
 rattle-init packets --with binary --vscode
 cd packets
@@ -305,3 +305,5 @@ the standard library.
 See [NOTICE](https://github.com/rattle-stack/tools/blob/main/init/NOTICE)
 for the source of the proof declaration and build layout. Each generated
 README credits the guide.
+
+<!-- mcp-name: io.github.rattle-stack/rattlestack -->

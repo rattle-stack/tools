@@ -7,7 +7,7 @@ The RattleStack MCP server gives an editor or agent ten read-only tools over sta
 Use a dedicated Python 3.11+ environment. The optional [official MCP SDK](https://py.sdk.modelcontextprotocol.io/) is installed only with the MCP extra.
 
 ```sh
-python3 -m pip install "rattle-init[mcp]==0.5.0"
+python3 -m pip install "rattle-init[mcp]==0.6.0"
 rattle-stack setup receiver --with frames --no-workflow
 cd receiver
 rattle-stack demo --out vault
@@ -54,6 +54,20 @@ Use a [VS Code MCP configuration](https://code.visualstudio.com/docs/copilot/cus
 
 Other stdio clients can use the same command and argument array in their own configuration format. Starting this server does not sign you into a model provider.
 
+### Claude Code
+
+The [plugin](https://github.com/rattle-stack/tools/tree/main/plugin) starts the server for the project you have open, with no `--input` files, and adds a skill for finding libraries. Install it with `/plugin install rattlestack --marketplace rattle-stack/tools`. It needs [uv](https://docs.astral.sh/uv/) on your PATH. To share source files or recordings as well, register the server yourself with `--input` as in the examples above.
+
+### Start it by package name
+
+A client that launches servers with `uvx` can use the package's own command. The `--with` option brings in the MCP SDK and both readers.
+
+```sh
+uvx --with "rattle-init[mcp]==0.6.0" rattle-init@0.6.0 mcp --root /path/to/receiver
+```
+
+`rattle-init mcp` reaches the server only when `--root` is present. Without it the command still creates a project named `mcp`. The server's name in the [MCP Registry](https://registry.modelcontextprotocol.io/) is `io.github.rattle-stack/rattlestack`.
+
 ## Choose which data the agent can inspect
 
 | Tool | What to supply | Result |
@@ -61,7 +75,7 @@ Other stdio clients can use the same command and argument array in their own con
 | `rattle_workspace` | Nothing | Allowed file names, snapshots, release aliases and tool names |
 | `rattle_project` | A generated project with a valid lock at the root | Direct selections, transitive dependencies and exact versions |
 | `rattle_why` | A library name or `module:library` | A shortest dependency path from each direct selection that reaches it |
-| `rattle_search` | An optional query and limit | Matches from bundled Core or a local registry snapshot |
+| `rattle_search` | An optional query and limit | Matches from bundled Core or a local registry snapshot. When no listing has every word, the closest ones come back with `match` set to `some` |
 | `rattle_package` | A full listing ID or unambiguous short name | The active listing, owner and package data |
 | `rattle_contracts` | A shared Rattle source and optional function name | Declarations marked `pub`, including restricted visibility and embedded comments |
 | `rattle_diff` | Two shared source names | Changed declarations, requirements, guarantees, imports and context |

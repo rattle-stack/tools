@@ -8,7 +8,7 @@ import sys
 from typing import NamedTuple
 
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 
 def version_flag(parser: argparse.ArgumentParser) -> None:
@@ -527,7 +527,17 @@ def _write(root: Path, files: dict[str, str | bytes]) -> None:
             stream.write(contents if isinstance(contents, bytes) else contents.encode("utf-8"))
 
 
+def _server_launch(argv: list[str]) -> bool:
+    """True for `rattle-init mcp --root DIR ...`. The generator has no --root option."""
+    return argv[:1] == ["mcp"] and any(a == "--root" or a.startswith("--root=") for a in argv[1:])
+
+
 def main(argv: list[str] | None = None) -> int:
+    if argv is None and _server_launch(sys.argv[1:]):
+        # An MCP client that starts this package by its own name, such as
+        # `uvx --with "rattle-init[mcp]" rattle-init mcp --root DIR`, lands here.
+        import rattle_stack
+        return rattle_stack.main(sys.argv[1:])
     parser = argparse.ArgumentParser(
         prog="rattle-init", allow_abbrev=False,
         description="Create a new Bazel Rattle library in the current directory.",

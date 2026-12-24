@@ -1,0 +1,16 @@
+{
+  "name": "rattle-stack",
+  "description": "Tools for finding and checking Rattle libraries.",
+  "owner": {
+    "name": "RattleStack",
+    "url": "https://github.com/rattle-stack"
+  },
+  "plugins": [
+    {
+      "name": "rattlestack",
+      "source": "./plugin",
+      "description": "Find published Rattle libraries, add them to a project by exact release and check what an upgrade changes.",
+      "category": "development"
+    }
+  ]
+}

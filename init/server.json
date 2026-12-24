@@ -1,0 +1,46 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.rattle-stack/rattlestack",
+  "title": "RattleStack",
+  "description": "Read-only Rattle project tools: find libraries, explain a lock, diff contracts, read proof goals.",
+  "version": "0.6.0",
+  "websiteUrl": "https://github.com/rattle-stack/tools/blob/main/init/MCP.md",
+  "repository": {
+    "url": "https://github.com/rattle-stack/tools",
+    "source": "github",
+    "subfolder": "init"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "rattle-init",
+      "version": "0.6.0",
+      "runtimeHint": "uvx",
+      "runtimeArguments": [
+        {
+          "type": "named",
+          "name": "--with",
+          "value": "rattle-init[mcp]==0.6.0",
+          "description": "Adds the optional MCP SDK and the contract and proof-log readers."
+        }
+      ],
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        },
+        {
+          "type": "named",
+          "name": "--root",
+          "description": "Absolute path of the one folder the server may read, usually your Rattle project.",
+          "format": "filepath",
+          "isRequired": true
+        }
+      ]
+    }
+  ]
+}

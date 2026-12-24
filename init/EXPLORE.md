@@ -2,7 +2,7 @@
 
 Start with a small piece of behavior. A whole game has rendering, input, timing, saved data and networking. A useful first question is whether an empty chest can pay a second time.
 
-Install `rattle-init==0.5.0` for Python 3.11+ in a virtual environment. Run these commands from a directory where `vault`, `notes` and `review` do not exist yet.
+Install `rattle-init==0.6.0` for Python 3.11+ in a virtual environment. Run these commands from a directory where `vault`, `notes` and `review` do not exist yet.
 
 ```sh
 rattle-stack demo --out vault

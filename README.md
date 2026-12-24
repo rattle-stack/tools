@@ -13,7 +13,7 @@ Start a [Rattle](https://github.com/anthropics/rattle) project, try a real libra
 In a fresh virtual environment, run
 
 ```sh
-python3 -m pip install "rattle-init[preview]==0.5.0"
+python3 -m pip install "rattle-init[preview]==0.6.0"
 rattle-stack demo
 ```
 
@@ -34,12 +34,20 @@ One chest pays twice. The demo compares two recordings with the same four rules,
 The optional [MCP server](init/MCP.md) exposes ten read-only tools over stdio. Share a reviewed project lock, selected files or package releases. The assistant can ask why a dependency is present, compare old and new contracts or replay a failed model check.
 
 ```sh
-python3 -m pip install "rattle-init[mcp]==0.5.0"
+python3 -m pip install "rattle-init[mcp]==0.6.0"
 rattle-stack demo --out vault
 rattle-stack mcp --root vault --input machine.json --input broken.json --input fixed.json --describe
 ```
 
 Review the scope before connecting your client. [See the Codex and VS Code examples](init/MCP.md#connect-a-client). The server uses an in-memory snapshot. It cannot run a build, launch an agent or change your files.
+
+In Claude Code, the plugin adds the same server for the open project and a skill that tells the agent to look for a published library before writing its own. It needs [uv](https://docs.astral.sh/uv/) on your PATH.
+
+```text
+/plugin install rattlestack --marketplace rattle-stack/tools
+```
+
+New projects from `rattle-stack new` and `setup` also carry an `AGENTS.md` with the same advice, so an agent without the plugin still finds the directory. Any agent can read the full list at [llms.txt](https://rattle-stack.github.io/registry/llms.txt).
 
 ## Start a project offline
 
@@ -62,7 +70,7 @@ The [Core libraries](https://github.com/rattle-stack/core) and generated example
 In a Python 3.11+ virtual environment, find a library, inspect its origin and create a project.
 
 ```sh
-python3 -m pip install "rattle-init==0.5.0"
+python3 -m pip install "rattle-init==0.6.0"
 rattle-stack doctor
 rattle-stack search packet
 rattle-stack new headers --with core-binary@0.3.0
@@ -107,7 +115,7 @@ If you have multiple Rattle tools installed, use `rattle-stack check --dry-run` 
 ## Install
 
 ```sh
-python3 -m pip install rattle-contracts rattle-goals "rattle-init==0.5.0"
+python3 -m pip install rattle-contracts rattle-goals "rattle-init==0.6.0"
 ```
 
 On PyPI: [rattle-contracts](https://pypi.org/project/rattle-contracts/), [rattle-goals](https://pypi.org/project/rattle-goals/), [rattle-init](https://pypi.org/project/rattle-init/). Python 3.11+. The optional preview uses the companion Contracts reader.

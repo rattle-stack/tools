@@ -20,7 +20,7 @@ MAX_INPUT = 1024 * 1024
 NAME = re.compile(r"[a-z][a-z0-9_-]{0,47}")
 TOOLS = ("workspace", "project", "why", "search", "package", "contracts", "diff",
          "preview", "model", "proof_goals")
-INSTALL = 'Install the optional components with python -m pip install "rattle-init[mcp]==0.5.0".'
+INSTALL = 'Install the optional components with python -m pip install "rattle-init[mcp]==0.6.0".'
 
 
 def register(sub):
@@ -53,11 +53,27 @@ def _read(root, name, suffixes, limit=MAX_INPUT):
     return data
 
 
+# The public directory's tags for bundled Core, so a search such as "packet" finds a reader offline.
+_CORE_TAGS = {
+    "ascii": "text numbers ascii parsing digits decimal hexadecimal",
+    "binary": "networking protocols parsing endianness packet big-endian little-endian",
+    "bytes": "encoding protocols network packet",
+    "frames": "streaming packet networking framing protocols length-prefix",
+    "linear": "geometry vectors math graphics",
+    "math": "numerics floats inverse-sqrt math",
+    "matrix": "graphics vectors math transforms matrix",
+    "queue": "queue buffers fifo streaming ring-buffer",
+    "rle": "compression encoding bytes run-length rle",
+    "spans": "buffers ranges parsing slices",
+    "text": "parsing delimiter bytes prefix search utf8 unicode",
+}
+
+
 def _core():
     return {
         "core-" + key: dict(id="core-" + key, name=key, author="RattleStack", kind="library",
                            version=rattle_init.CORE_VERSION, module="rattlestack_core", summary=entry.summary,
-                           tags=[], source="https://github.com/rattle-stack/core")
+                           tags=_CORE_TAGS.get(key, "").split(), source="https://github.com/rattle-stack/core")
         for key, entry in rattle_init.LIBRARIES.items()
     }
 
@@ -199,12 +215,19 @@ class Snapshot:
         if not 1 <= limit <= 25 or len(query) > 160:
             raise ValueError("Use a query up to 160 characters and a limit of 1 to 25.")
         words = query.casefold().split()
-        results = []
+        exact, partial = [], []
         for ident, row in sorted(self.cards.items()):
             haystack = " ".join([ident, row["name"], row["author"], row["summary"], *row["tags"]]).casefold()
-            if all(term in haystack for term in words):
-                results.append({key: row[key] for key in ("id", "version", "kind", "author", "summary")})
-        return _bounded(dict(origin=self.origin, total=len(results), results=results[:limit]))
+            hits = sum(term in haystack for term in words)
+            card = {key: row[key] for key in ("id", "version", "kind", "author", "summary")}
+            if hits == len(words):
+                exact.append(card)
+            elif hits:
+                partial.append((-hits, ident, card))
+        # A long question rarely matches every word. Offer the closest listings and say so.
+        results = exact or [card for _, _, card in sorted(partial, key=lambda item: item[:2])]
+        return _bounded(dict(origin=self.origin, match="all" if exact or not partial else "some",
+                             total=len(results), results=results[:limit]))
 
     def package(self, selector: str) -> dict:
         """Describe a listed package by exact ID or unambiguous name. Metadata only, no installation."""

@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "rattlestack": {
+      "command": "uvx",
+      "args": [
+        "--with", "rattle-init[mcp]==0.6.0",
+        "rattle-init@0.6.0",
+        "mcp", "--root", "${CLAUDE_PROJECT_DIR}"
+      ]
+    }
+  }
+}

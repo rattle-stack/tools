@@ -3,11 +3,11 @@
 A release can keep the same function and change what a caller can rely on. Try the built-in example in a Python 3.11+ virtual environment.
 
 ```sh
-python3 -m pip install "rattle-init[preview]==0.5.0"
+python3 -m pip install "rattle-init[preview]==0.6.0"
 rattle-stack preview --demo
 ```
 
-Already have Init 0.5.0? Installing `rattle-contracts==0.3.1` in the same environment supplies the optional reader. Preview works offline after installation.
+Already have Init 0.6.0? Installing `rattle-contracts==0.3.1` in the same environment supplies the optional reader. Preview works offline after installation.
 
 ## The same code, a different guarantee
 

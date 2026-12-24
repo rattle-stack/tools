@@ -34,6 +34,6 @@ rattle-stack explore . --file game.py --goal "A chest pays only once until resta
 rattle-stack model review/machine.json --observed broken.json
 ```
 
-See [the state machine guide](https://github.com/rattle-stack/tools/blob/rattle-init-v0.5.0/init/MACHINE.md) to generate and verify a
+See [the state machine guide](https://github.com/rattle-stack/tools/blob/rattle-init-v0.6.0/init/MACHINE.md) to generate and verify a
 Rattle library. A library proof covers the generated transition table.
 Use the recordings and the interactive replay to check the game itself.

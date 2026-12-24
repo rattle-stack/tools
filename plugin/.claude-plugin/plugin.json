@@ -1,0 +1,14 @@
+{
+  "name": "rattlestack",
+  "displayName": "RattleStack",
+  "version": "0.6.0",
+  "description": "Find published Rattle libraries, add them to a project by exact release and check what an upgrade changes.",
+  "author": {
+    "name": "RattleStack",
+    "url": "https://github.com/rattle-stack"
+  },
+  "homepage": "https://rattle-stack.github.io/registry/",
+  "repository": "https://github.com/rattle-stack/tools",
+  "license": "Apache-2.0",
+  "keywords": ["rattle", "antt", "formal-verification", "dependencies", "mcp"]
+}

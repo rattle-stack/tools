@@ -9,7 +9,7 @@ A Rattle project can use several libraries without adding everything an author p
 Use a Python 3.11+ virtual environment. The registry runs on GitHub Pages. It contains reviewable metadata and links to releases hosted by the original authors.
 
 ```sh
-python3 -m pip install "rattle-init==0.5.0"
+python3 -m pip install "rattle-init==0.6.0"
 rattle-stack search packet
 rattle-stack show core-binary
 rattle-stack show sample-wire@1.0.0 --json

@@ -12,7 +12,7 @@ you want to keep.
 ## Try the installed demo
 
 ```sh
-python3 -m pip install "rattle-init==0.5.0"
+python3 -m pip install "rattle-init==0.6.0"
 rattle-stack demo --out vault
 rattle-stack model vault/machine.json --observed vault/fixed.json --out checked_game
 ```
