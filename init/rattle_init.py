@@ -419,6 +419,54 @@ at Anthropic PBC. See the [Apache License 2.0](https://www.apache.org/licenses/L
 """
 
 
+_SKILL = "https://github.com/anthropics/rattle/blob/main/skills/rattle/SKILL.md"
+_DIRECTORY = "https://rattle-stack.github.io/registry/llms.txt"
+
+
+def _agents(name: str) -> str:
+    """Short standing instructions for a coding agent. Every line costs the reader context."""
+    return f"""# Working in this Rattle project
+
+Rattle is not Rust, and its proofs are written in AnTT. Before you write a
+`.rt` or `.antt` file, read `$RATTLE_HOME/skills/rattle/SKILL.md` from the
+Rattle checkout, or [the same skill online]({_SKILL}).
+
+## Look for a library before you write one
+
+A byte reader, parser or numeric helper with contracts and proofs may already
+be published. Search first. Writing and proving your own comes second.
+
+```sh
+rattle-stack search WORD
+rattle-stack show ID
+rattle-stack add ID@VERSION
+```
+
+`search` takes a word such as `packet` or `queue`. `show` gives the author,
+exact version, release digest and what was checked. `add` only previews the
+change to `BUILD.bazel` and `rattle.lock`, then prints example imports for
+`src/lib.rt`. Show that preview to the project owner, and repeat the command
+with `--apply` once they agree. The whole directory is one page of plain text
+at {_DIRECTORY}.
+
+If `rattle-stack` is missing, run `python3 -m pip install "rattle-init=={__version__}"`
+in a Python 3.11+ virtual environment.
+
+## Check your work
+
+- `rattle-stack lock --check` confirms that `rattle.lock` matches the build
+  files. Run it after any dependency change.
+- `rattle-check --locked` builds `//:{name}` and checks its proofs. It needs
+  x86-64 Linux, the Rattle toolchain and `RATTLE_HOME`. Report the exit status.
+  Output without diagnostics does not show that a proof passed.
+- `rattle-stack check --dry-run` prints the build command and runs nothing, so
+  it is no evidence either way.
+
+Change dependencies with `rattle-stack add`, `upgrade` and `remove`. Leave
+`rattle.lock`, `MODULE.bazel.lock` and anything under `vendor/` to those commands.
+"""
+
+
 def _files(name: str, command: str, vscode: bool, libs: tuple[str, ...] = ()) -> dict[str, str]:
     files = {
         "MODULE.bazel": _module(name, bool(libs)),
@@ -428,6 +476,9 @@ def _files(name: str, command: str, vscode: bool, libs: tuple[str, ...] = ()) ->
         "proofs/Lib.antt": _PROOFS,
         ".gitignore": "/bazel-*\n",
         "README.md": _readme(name, command, vscode, libs),
+        "AGENTS.md": _agents(name),
+        # Claude Code reads CLAUDE.md. This one line imports the shared file.
+        "CLAUDE.md": "@AGENTS.md\n",
     }
     if vscode:
         files[".vscode/tasks.json"] = _tasks(name)

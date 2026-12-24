@@ -48,6 +48,7 @@ class InitTests(unittest.TestCase):
         self.assertEqual(set(files), {
             "demo/MODULE.bazel", "demo/BUILD.bazel", "demo/src/lib.rt",
             "demo/proofs/Lib.antt", "demo/README.md", "demo/.gitignore", "demo/rattle.lock",
+            "demo/AGENTS.md", "demo/CLAUDE.md",
         })
         self.assertEqual(json.loads(files['demo/rattle.lock']),
                          dict(schema='rattle-lock/1', project='demo', direct=[], package=None))
@@ -69,6 +70,31 @@ class InitTests(unittest.TestCase):
         self.assertIn("//:demo", output)
         self.assertNotIn(b"VS Code", files["demo/README.md"])
         self.assertIn(b"Anthropic PBC", files["demo/README.md"])
+
+    def test_agent_instructions_quote_only_commands_this_release_accepts(self):
+        import re
+        import rattle_stack
+        self.invoke("packet_2", "--with", "binary")
+        files = self.snapshot()
+        self.assertEqual(files["packet_2/CLAUDE.md"], b"@AGENTS.md\n")
+        text = files["packet_2/AGENTS.md"].decode("utf-8")
+        self.assertLess(len(text.splitlines()), 50)
+        self.assertIn(f'python3 -m pip install "rattle-init=={rattle_init.__version__}"', text)
+        self.assertIn("`rattle-check --locked` builds `//:packet_2`", text)
+        self.assertIn("$RATTLE_HOME/skills/rattle/SKILL.md", text)
+        self.assertIn("https://rattle-stack.github.io/registry/llms.txt", text)
+        parser = rattle_stack.make_parser()
+        for command in (["search", "WORD"], ["show", "ID"], ["add", "ID@1.2.3"],
+                        ["add", "ID@1.2.3", "--apply"], ["upgrade", "ID@1.2.3"], ["remove", "ID"]):
+            with self.subTest(command=command):
+                self.assertEqual(parser.parse_args(command).action, command[0])
+        self.assertTrue(parser.parse_args(["add", "ID@1.2.3", "--apply"]).apply)
+        self.assertFalse(parser.parse_args(["add", "ID@1.2.3"]).apply)
+        self.assertLessEqual({"lock", "check"}, set(rattle_stack.LOCAL_COMMANDS))
+        named = set(re.findall(r"rattle-stack ([a-z]+)", text))
+        self.assertEqual(named, {"search", "show", "add", "lock", "check"})
+        for word in ("`upgrade`", "`remove`", "`--apply`", "rattle-stack lock --check", "rattle-stack check --dry-run"):
+            self.assertIn(word, text)
 
     def test_dry_run_lists_exact_files_without_creating_anything(self):
         preview = self.invoke("--vscode", "packet_2", "--dry-run")

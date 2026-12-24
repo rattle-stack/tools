@@ -279,6 +279,7 @@ with Core targets are rejected.
 | `proofs/Lib.antt` | Select the automatic AnTT tactic |
 | `README.md` | Explain how to check the example |
 | `.gitignore` | Ignore Bazel output links |
+| `AGENTS.md` and `CLAUDE.md` | Tell a coding agent to search the directory before writing a library, and how to check its work |
 | `.vscode/tasks.json` | Optional VS Code build task |
 
 Creation and previews refuse existing files, directories and symlinks.
