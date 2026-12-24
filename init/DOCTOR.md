@@ -68,6 +68,16 @@ or container where the build will run.
 Doctor [locates commands](https://docs.python.org/3/library/shutil.html#shutil.which)
 without executing them. Use a trusted host to check tool versions.
 Allow 16 GiB of memory and about 10 GB of disk for the built toolchain.
+
+Doctor estimates effective memory using the smaller of physical RAM and any
+readable finite Linux memory cgroup limit. The temporary filesystem row
+reports free space for the first existing directory selected by
+`TMPDIR`, `TEMP`, `TMP` or the usual Unix defaults. It reads filesystem
+metadata without creating a probe file. Both rows use GiB in text and
+provide a `bytes` value (or `null`) in JSON. An unknown estimate leaves
+readiness unchanged. These estimates cannot establish whether a build
+will fit, and the temporary filesystem can differ from the Bazel cache
+or toolchain installation filesystem.
 A source bootstrap has additional requirements. Bazel may fetch dependencies
 and execute project build rules. Review the project first.
 

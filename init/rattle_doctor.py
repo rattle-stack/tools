@@ -1,7 +1,8 @@
 """Check local RattleStack setup without running programs or contacting a registry."""
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+import re
 import shutil
 import stat
 import sys
@@ -89,6 +90,97 @@ def _system_checks(system, arch, version):
     yield _check("rattle_home", *_toolchain())
 
 
+def _physical_memory():
+    try:
+        pages = os.sysconf("SC_PHYS_PAGES")
+        page_size = os.sysconf("SC_PAGE_SIZE")
+    except (AttributeError, OSError, ValueError):
+        return None
+    return pages * page_size if pages > 0 and page_size > 0 else None
+
+
+def _mount_path(value):
+    # mountinfo octal-escapes whitespace and backslashes in paths.
+    return re.sub(r"\\([0-7]{3})", lambda match: chr(int(match[1], 8)), value)
+
+
+def _cgroup_memory():
+    try:
+        memberships = Path("/proc/self/cgroup").read_text().splitlines()
+        mounts = Path("/proc/self/mountinfo").read_text().splitlines()
+    except (OSError, UnicodeError):
+        return None
+    unlimited_v1 = 1 << 60  # The kernel's effectively unlimited v1 value is near LONG_MAX.
+    files = {"cgroup2": "memory.max", "cgroup": "memory.limit_in_bytes"}
+    groups = {}
+    for entry in memberships:
+        parts = entry.split(":", 2)
+        if len(parts) != 3:
+            continue
+        hierarchy, controllers, group = parts
+        if hierarchy == "0" and not controllers:
+            groups["cgroup2"] = PurePosixPath(group)
+        elif "memory" in controllers.split(","):
+            groups["cgroup"] = PurePosixPath(group)
+
+    limits = []
+    for row in mounts:
+        left, separator, right = row.partition(" - ")
+        fields, fs = left.split(), right.split()
+        if not separator or len(fields) < 5 or len(fs) < 3 or fs[0] not in groups:
+            continue
+        kind = fs[0]
+        if kind == "cgroup" and "memory" not in fs[2].split(","):
+            continue
+        group = groups[kind]
+        root = PurePosixPath(_mount_path(fields[3]))
+        if not group.is_absolute() or ".." in group.parts:
+            continue
+        if group.is_relative_to(root):
+            relative = group.relative_to(root)
+        elif group == PurePosixPath("/"):
+            relative = PurePosixPath(".")
+        else:
+            continue
+        mount = Path(_mount_path(fields[4]))
+        for folder in (relative, *relative.parents):
+            try:
+                limit = int((mount / folder / files[kind]).read_text())
+            except (OSError, ValueError):
+                continue  # Includes absent controllers, unreadable limits and v2 "max".
+            if limit >= 0 and (kind == "cgroup2" or limit < unlimited_v1):
+                limits.append(limit)
+    return min(limits, default=None)
+
+
+def _scratch_free(system):
+    candidates = [os.environ.get(name) for name in ("TMPDIR", "TEMP", "TMP")]
+    if system != "Windows":
+        candidates.extend(("/tmp", "/var/tmp", "/usr/tmp"))
+    for path in candidates:
+        try:
+            if path and Path(path).is_dir():
+                return shutil.disk_usage(path).free
+        except OSError:
+            return None
+    return None
+
+
+def _resources(system):
+    host = _physical_memory()
+    limit = _cgroup_memory() if system == "Linux" else None
+    values = [value for value in (host, limit) if value is not None]
+    memory = min(values, default=None)
+    disk = _scratch_free(system)
+    for key, label, amount in (("memory", "Effective memory", memory),
+                               ("scratch_disk", "Temporary filesystem free space", disk)):
+        row = _check(key, "info" if amount is not None else "unknown",
+                     f"{label}: {amount / (1 << 30):.2f} GiB." if amount is not None else
+                     f"{label}: unavailable.")
+        row["bytes"] = amount
+        yield row
+
+
 def _entry(path, *, directory=False, nonempty=False):
     """Only inspect metadata. Reject links, special files and Windows reparse points."""
     try:
@@ -161,6 +253,7 @@ def diagnose(root=None, *, locked=False, require_build=False):
     checks = list(_system_checks(system, arch, version))
     offline = version >= (3, 11)
     native = all(row["status"] == "ok" for row in checks)
+    checks.extend(_resources(system))
     project = _project(root, locked, checks) if root is not None else None
     ready = (offline and (native or not require_build)
              and (project is None or project["status"] == "ok"))
@@ -181,7 +274,7 @@ def diagnose(root=None, *, locked=False, require_build=False):
         "host": {"system": system, "architecture": arch, "python": ".".join(map(str, version))},
         "offline_ready": offline, "native_prerequisites": native, "project": project,
         "checks": checks, "next_commands": steps,
-        "scope": "No build or network access. Tool versions, memory, disk and proofs were not checked.",
+        "scope": "No build or network access. Resource estimates do not establish build capacity. Tool versions and proofs were not checked.",
     }
 
 

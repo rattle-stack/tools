@@ -81,6 +81,65 @@ class HostTests(unittest.TestCase):
         self.access.assert_called_once_with(HOME / "rattle/build/rattle", os.X_OK)
         self.assertIn("9.3.1", self.invoke(text=True))
 
+    def test_resource_estimates_honor_cgroup_and_preserve_readiness(self):
+        gib = 1 << 30
+        mount = Path("/sys/fs/cgroup")
+        data = {
+            Path("/proc/self/cgroup"): "0::/pool/job\n",
+            Path("/proc/self/mountinfo"): "31 22 0:26 / /sys/fs/cgroup rw - cgroup2 cgroup rw\n",
+            mount / "pool/job/memory.max": "max\n",
+            mount / "memory.max": "max\n",
+        }
+
+        def read(path):
+            if path not in data:
+                raise PermissionError(str(path))
+            return data[path]
+
+        with patch.object(Path, "read_text", autospec=True, side_effect=read), \
+                patch.object(doctor, "_physical_memory", return_value=32 * gib), \
+                patch.dict(os.environ, {"TMPDIR": str(HOME)}), \
+                patch.object(Path, "is_dir", autospec=True, return_value=True), \
+                patch.object(doctor.shutil, "disk_usage", return_value=SimpleNamespace(free=12 * gib)) as usage:
+            for ceiling, expected in ((str(8 * gib), 8 * gib), ("max", 32 * gib), (None, 32 * gib)):
+                with self.subTest(ceiling=ceiling):
+                    parent = mount / "pool/memory.max"
+                    if ceiling is None:
+                        del data[parent]
+                    else:
+                        data[parent] = ceiling
+                    report = self.invoke("--require-build")
+                    self.assertTrue(report["offline_ready"])
+                    self.assertTrue(report["native_prerequisites"])
+                    rows = {row["id"]: row for row in report["checks"]}
+                    self.assertEqual(rows["memory"]["bytes"], expected)
+                    self.assertEqual(rows["scratch_disk"]["bytes"], 12 * gib)
+                    self.assertIn("GiB", rows["memory"]["message"])
+                    usage.assert_called_with(str(HOME))
+
+    def test_legacy_cgroup_ignores_unlimited_sentinel(self):
+        mount = Path("/sys/fs/cgroup/memory")
+        data = {
+            Path("/proc/self/cgroup"): "7:memory:/slice/job\n",
+            Path("/proc/self/mountinfo"): "31 22 0:26 /slice /sys/fs/cgroup/memory rw - cgroup cgroup rw,memory\n",
+            mount / "job/memory.limit_in_bytes": str((1 << 63) - 4096),
+            mount / "memory.limit_in_bytes": str(8 << 30),
+        }
+        with patch.object(Path, "read_text", autospec=True, side_effect=data.__getitem__):
+            self.assertEqual(doctor._cgroup_memory(), 8 << 30)
+
+    def test_unavailable_resource_estimates_do_not_block_readiness(self):
+        with patch.object(doctor, "_physical_memory", return_value=None), \
+                patch.object(doctor, "_cgroup_memory", return_value=None), \
+                patch.object(doctor, "_scratch_free", return_value=None):
+            report = self.invoke("--require-build")
+            self.assertTrue(report["offline_ready"])
+            self.assertTrue(report["native_prerequisites"])
+            rows = {row["id"]: row for row in report["checks"]}
+            for key in ("memory", "scratch_disk"):
+                self.assertEqual(rows[key]["status"], "unknown")
+                self.assertIsNone(rows[key]["bytes"])
+
     def test_never_infers_current_project(self):
         args = self.cli.parse_args(["doctor", "--json"])
         args.project = Path(".")  # Existing CLI defaults for unrelated subcommands.
