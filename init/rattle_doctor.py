@@ -278,6 +278,10 @@ def diagnose(root=None, *, locked=False, require_build=False):
     }
 
 
+def error_report(message):
+    return {"schema": "rattle-stack-doctor/1", "status": "usage_error", "exit_code": 2, "error": message}
+
+
 def run(args):
     projects = args.doctor_project or []
     error = None
@@ -288,8 +292,7 @@ def run(args):
     elif args.locked and not projects:
         error = "Use --locked with --project DIR."
     if error:
-        report = {"schema": "rattle-stack-doctor/1", "status": "usage_error", "exit_code": 2,
-                  "error": error}
+        report = error_report(error)
     else:
         report = diagnose(projects[0] if projects else None, locked=args.locked, require_build=args.require_build)
     if args.json:

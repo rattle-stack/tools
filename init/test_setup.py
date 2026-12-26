@@ -27,7 +27,7 @@ class SetupTests(unittest.TestCase):
                      "socket.create_connection", "subprocess.Popen", "os.system"):
             self.enterContext(patch(hook, side_effect=AssertionError(f"Unexpected call to {hook}")))
 
-    def cli(self, *args, status=0):
+    def cli(self, *args, status=0, text=False):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             try:
@@ -35,7 +35,7 @@ class SetupTests(unittest.TestCase):
             except SystemExit as failure:
                 code = failure.code
         self.assertEqual(code, status, out.getvalue() + err.getvalue())
-        if "--json" in args:
+        if "--json" in args and not text:
             self.assertEqual(err.getvalue(), "")
             data = json.loads(out.getvalue())
             if "setup" in args or "exit_code" in data:
@@ -50,6 +50,40 @@ class SetupTests(unittest.TestCase):
 
     def setup(self, *args, **kwargs):
         return self.cli("setup", *args, "--json", **kwargs)
+
+    def test_json_argument_errors_do_not_start_work(self):
+        schemas = {"setup": "rattle-stack-setup/1", "doctor": "rattle-stack-doctor/1",
+                   "model": "rattle-model-check/1", "check": "rattle-check/1", "lock": "rattle-lock-check/1"}
+        for args, detail in (
+            (("--index", "--json"), "--index"),
+            (("show", "--json"), "ID"),
+            (("doctor", "--project", "--json"), "--project"),
+            (("model", "--json"), "MACHINE.json"),
+            (("setup", "app", "--unknown", "--json"), "--unknown"),
+            (("setup", "app", "--with", "--json"), "--with"),
+            (("setup", "app", "--json", "--workflow", "--no-workflow"), "--workflow"),
+            (("add", "binary", "--apply", "--dry-run", "--json"), "--dry-run"),
+            (("lock", "--project", "--json"), "--project"),
+            (("pack", "--json"), "manifest"),
+            (("pack", "package.json", "--list", "--out", "release", "--json"), "--out"),
+            (("check", "--target", "--json"), "--target"),
+        ):
+            with self.subTest(args=args):
+                result = self.cli(*args, status=2)
+                expected = {"check": "setup_error", "doctor": "usage_error"}.get(args[0], "error")
+                self.assertEqual(result["status"], expected)
+                if args[0] in schemas:
+                    self.assertEqual(result["schema"], schemas[args[0]])
+                self.assertIn(detail, result["error"])
+                self.assertEqual(list(self.work.iterdir()), [])
+
+    def test_human_help_and_usage(self):
+        for command in ("show", "setup", "lock", "pack"):
+            with self.subTest(command=command):
+                self.assertIn("--json", self.cli(command, "--help"))
+                self.assertIn("--unknown", self.cli(command, "--unknown", "app", status=2))
+        self.assertIn("--with", self.cli("setup", "--json", "--help", text=True))
+        self.assertIn("--json", self.cli("show", "extra", "--", "--json", status=2, text=True))
 
     def test_default_preview_matches_actual_files_and_existing_tools(self):
         plan = self.setup("packets", "--dry-run")

@@ -15,6 +15,27 @@ def version_flag(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
 
 
+def wants_json(argv) -> bool:
+    # Parsing can fail before argparse reaches --json.
+    for arg in sys.argv[1:] if argv is None else argv:
+        if arg == "--":
+            break
+        if arg == "--json":
+            return True
+    return False
+
+
+class _JSONParser(argparse.ArgumentParser):
+    def error(self, message):
+        raise ValueError(message)
+
+
+def argument_parser(json_mode, **kwargs):
+    # argparse uses the same class for all subparsers.
+    parser = _JSONParser if json_mode else argparse.ArgumentParser
+    return parser(**kwargs)
+
+
 # The name must work in Bazel, a Rattle import and generated AnTT modules.
 _RESERVED = frozenset("""
     all bazel_tools core platforms rattle std rattlestack_core
