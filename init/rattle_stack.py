@@ -180,8 +180,8 @@ def validate_catalog_bytes(raw, modules, module, version):
     return raw, spec
 
 
-def make_parser():
-    parser = argparse.ArgumentParser(prog="rattle-stack", description=__doc__, allow_abbrev=False)
+def make_parser(json_mode=False):
+    parser = rattle_init.argument_parser(json_mode, prog="rattle-stack", description=__doc__, allow_abbrev=False)
     rattle_init.version_flag(parser)
     parser.add_argument("--index", type=Path, action="append", help="local index.json and its modules/ tree for offline use")
     sub = parser.add_subparsers(dest="action", required=True)
@@ -326,12 +326,18 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] in LOCAL_COMMANDS:
         return LOCAL_COMMANDS[argv[0]][0].main(argv[1:])
-    args = make_parser().parse_args(argv)
+    json_mode = rattle_init.wants_json(argv)
+    parser = make_parser(json_mode)
+    args = argparse.Namespace()
     try:
+        parser.parse_args(argv, namespace=args)
         return run(args)
     except (KeyError, AttributeError, TypeError, RecursionError, OSError, ValueError, HTTPException) as exc:
-        if getattr(args, "json", False):
-            print(json.dumps({"status": "error", "error": str(exc)}))
+        if json_mode or getattr(args, "json", False):
+            reports = {"setup": rattle_setup.error_report, "doctor": rattle_doctor.error_report,
+                       "model": rattle_machine.error_report}
+            report = reports.get(getattr(args, "action", None))
+            print(json.dumps(report(str(exc)) if report else {"status": "error", "error": str(exc)}))
         else:
             print(f"rattle-stack: {ascii(str(exc))[1:-1]}", file=sys.stderr)
         return 2

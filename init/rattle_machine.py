@@ -350,6 +350,10 @@ def _render(report):
     yield report["scope"]
 
 
+def error_report(message):
+    return {"schema": REPORT, "status": "error", "error": message}
+
+
 def run(args):
     try:
         if getattr(args, "index", None):
@@ -364,7 +368,7 @@ def run(args):
             report["project"] = str(args.out[0])
     except (OSError, ValueError) as exc:
         if args.json:
-            print(json.dumps({"schema": REPORT, "status": "error", "error": str(exc)}))
+            print(json.dumps(error_report(str(exc))))
         else:
             print(f"rattle-stack model: {ascii(str(exc))[1:-1]}", file=sys.stderr)
         return 2

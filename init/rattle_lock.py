@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 
 from rattle_catalog import Catalog, _regular, parse_catalog, read_json
-from rattle_init import _build_labels, _lock_text, _module, _name, version_flag
+from rattle_init import _build_labels, _lock_text, _module, _name, argument_parser, version_flag, wants_json
 from rattle_vendor import _directory, require_layout, verify_vendor
 
 
@@ -245,18 +245,19 @@ def _package_tree(report):
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(prog="rattle-lock", description=__doc__, allow_abbrev=False)
+    json_mode = wants_json(argv)
+    parser = argument_parser(json_mode, prog="rattle-lock", description=__doc__, allow_abbrev=False)
     version_flag(parser)
     parser.add_argument("--project", type=Path, default=Path("."), help="path to a generated project")
     parser.add_argument("--catalog", type=Path, action="append",
                         help="compare selected exports with a catalog. Repeat for distinct modules")
     parser.add_argument("--check", action="store_true", help="print a short verdict instead of the dependency tree")
     parser.add_argument("--json", action="store_true", help="report machine-readable dependencies and status")
-    args = parser.parse_args(argv)
     try:
+        args = parser.parse_args(argv)
         report = check_project(args.project, args.catalog)
     except (OSError, ValueError) as exc:
-        if args.json:
+        if json_mode:
             print(json.dumps({"schema": "rattle-lock-check/1", "status": "error", "error": str(exc)}))
         else:
             print(f"rattle-lock: {exc}", file=sys.stderr)

@@ -1,6 +1,5 @@
 """Build a local, reproducible source ZIP and catalog from a Rattle package manifest."""
 
-import argparse
 from hashlib import sha256
 from io import BytesIO
 import json
@@ -9,7 +8,7 @@ import stat
 from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
 from rattle_catalog import parse_catalog, read_json
-from rattle_init import version_flag
+from rattle_init import argument_parser, version_flag, wants_json
 from rattle_vendor import SOURCE_LIMIT, check_module, read_member as _read_member, require_layout, source_layout
 
 
@@ -75,8 +74,9 @@ def _build(manifest: Path, url: str | None) -> tuple[str, bytes, bytes]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    cli = argparse.ArgumentParser(
-        prog="rattle-pack", description=__doc__, allow_abbrev=False,
+    json_mode = wants_json(argv)
+    cli = argument_parser(
+        json_mode, prog="rattle-pack", description=__doc__, allow_abbrev=False,
         epilog="List only MODULE.bazel, BUILD.bazel, LICENSE, NOTICE, .rt and .antt files. "
                "Review their contents for secrets. This offline command does not run Bazel, "
                "check proofs, upload files or verify the release URL.",
@@ -89,12 +89,12 @@ def main(argv: list[str] | None = None) -> int:
     preview.add_argument("--dry-run", action="store_true", help="validate and hash without writing files")
     preview.add_argument("--list", action="store_true", help="show the exact archive members without writing")
     cli.add_argument("--json", action="store_true", help="print the catalog or, with --list, the member names")
-    args = cli.parse_args(argv)
-    if not (args.out or args.dry_run or args.list):
-        cli.error("provide --out NEW_DIR, or use --list or --dry-run")
-    if args.out and args.list:
-        cli.error("omit --out with --list")
     try:
+        args = cli.parse_args(argv)
+        if not (args.out or args.dry_run or args.list):
+            cli.error("provide --out NEW_DIR, or use --list or --dry-run")
+        if args.out and args.list:
+            cli.error("omit --out with --list")
         if args.out and (args.out.exists() or args.out.is_symlink()):
             raise ValueError(f"{args.out} already exists. Choose a new directory.")
         filename, payload, metadata = _build(args.manifest, args.url)
@@ -108,6 +108,9 @@ def main(argv: list[str] | None = None) -> int:
                 with (args.out / name).open("xb") as stream:
                     stream.write(contents)
     except (OSError, ValueError) as exc:
+        if json_mode:
+            print(json.dumps({"status": "error", "error": str(exc)}))
+            return 2
         cli.error(str(exc))
     if args.json:
         print(metadata.decode("utf-8"), end="")

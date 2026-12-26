@@ -308,6 +308,10 @@ def _write(root, files):
         populate(directory, files)
 
 
+def error_report(message):
+    return {"schema": "rattle-stack-setup/1", "status": "error", "exit_code": 2, "error": message}
+
+
 def run(args):
     created = False
     try:
@@ -336,7 +340,7 @@ def run(args):
             message = f"{args.name} already exists. Choose a new name."
         else:
             message = str(error)
-        report = {"schema": "rattle-stack-setup/1", "status": "error", "exit_code": 2, "error": message}
+        report = error_report(message)
     if args.json:
         print(json.dumps(report, sort_keys=True))
     elif report["exit_code"]:
