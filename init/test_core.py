@@ -16,7 +16,8 @@ import rattle_init as init
 
 # An independent inventory. Do not derive expected edges from the generator.
 EXPECTED_USES = {
-    "aead": ["chacha20", "poly1305", "tagcmp"], "ascii": [], "base64": [], "binary": ["bytes"],
+    "aead": ["chacha20", "poly1305", "tagcmp"],
+    "age": ["aead", "base64", "hkdf", "hmac", "x25519"], "ascii": [], "base64": [], "binary": ["bytes"],
     "bits": [], "blake2b": [], "blake2s": [], "bytes": [], "calendar": [], "chacha20": [], "checksum": [], "crc": [],
     "ed25519": ["sha512"], "frames": ["binary"], "hex": [], "hkdf": ["hmac", "sha256"], "hmac": ["sha256", "tagcmp"],
     "inverse": ["numbers"], "linear": ["math"], "math": [], "matrix": ["linear"],
@@ -106,7 +107,7 @@ class PackageTests(unittest.TestCase):
                         self.assertEqual(source.count(spec.imports), expected)
                         self.assertEqual(build.count(init.label(key)), expected)
                         self.assertEqual(source.count(spec.example), expected)
-                    self.assertNotIn("identity(", source)
+                    self.assertNotIn("fn identity(", source)
                     self.assertEqual(add.inspect(Path("."))[:2], (app, libs))
                     preview = json.loads(self.invoke(check.main, "--json", "--dry-run"))
                     self.assertEqual(preview["status"], "dry_run")

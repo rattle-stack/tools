@@ -28,6 +28,18 @@ EXAMPLES = {
     let unread = packet[0];
     let accepted = read_packet(&packet_key, &packet_nonce, &[1u8], &mut packet, &packet_tag);
     if forged || unread != 0xf7 || !accepted || packet[0] != b'h' || packet[1] != b'i'"""),
+    "age": ("age_file_key", """// A key and a header from the age test suite. The file key is "YELLOW SUBMARINE".
+    let identity_text = b"AGE-SECRET-KEY-1EGTZVFFV20835NWYV6270LXYVK2VKNX2MMDKWYKLMGR48UAWX40Q2P2LM0";
+    let age_header = b"age-encryption.org/v1\\n-> X25519 TEiF0ypqr+bpvcqXNyCVJpL7OuwPdVwPL7KQEbFDOCc\\nhjabGXwSLQ9c3S6Lw2i+S2Tu2fiwQHHslbBN6B41FLE\\n--- WyJp9F/9FOZh7gJdheq2WIJcwHgYc8NIVh3ddwhrcNg\\n";
+    let file_key = match age_file_key(identity_text, age_header) {
+        Some(key) => key,
+        None => [0u8; 16],
+    };
+    let cut_short = match age_file_key(identity_text, &age_header[..100]) {
+        Some(_) => true,
+        None => false,
+    };
+    if file_key[0] != b'Y' || file_key[15] != b'E' || cut_short"""),
     "ascii": ("extend_length", """let (maximum, accepted) = extend_length(429496729, b'5');
     let (prefix, overflow_accepted) = extend_length(429496729, b'6');
     if !accepted || maximum != u32::MAX || overflow_accepted || prefix != 429496729"""),

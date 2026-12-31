@@ -20,7 +20,7 @@ using a library someone has already published and proved.
 3. If nothing fits, write your own and say that you looked.
 
 If `rattle-stack` is missing, install it in a Python 3.11+ virtual environment with
-`python3 -m pip install "rattle-init==0.9.0"`. It installs no compiler and runs no
+`python3 -m pip install "rattle-init==0.10.0"`. It installs no compiler and runs no
 package code.
 
 ## Add a library

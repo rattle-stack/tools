@@ -8,7 +8,7 @@ import sys
 from typing import NamedTuple
 
 
-__version__ = "0.9.0"
+__version__ = "0.10.0"
 
 
 def version_flag(parser: argparse.ArgumentParser) -> None:
@@ -68,8 +68,8 @@ _GUIDE = (
 
 # One reviewed source archive, independently selectable Bazel targets.
 # Bump the revision and checksum together after the Core verification run.
-CORE_VERSION = "0.7.0"
-CORE_SHA256 = "f85c26cce0e7d8f68c4abad271b66ba3c8cecac50d5700f70e62717d01db38c0"
+CORE_VERSION = "0.8.0"
+CORE_SHA256 = "dd29d07ad14af2e09377c4b5d5155bc895f7ae22b56aa627b6e227e6f0d58e5c"
 CORE_URL = (f"https://github.com/rattle-stack/core/releases/download/v{CORE_VERSION}/"
             f"rattlestack-core-{CORE_VERSION}.zip")
 
@@ -96,6 +96,27 @@ pub fn read_packet(key: &[u8; 32], nonce: &[u8; 12], header: &[u8], body: &mut [
 }""",
         ("chacha20", "poly1305", "tagcmp"),
         ghosts=("use Rattle.stack_aead.specs as aead_spec",),
+    ),
+    "age": Library(
+        "Open the header and payload of an age file",
+        "use stack_age::{open_header, parse_identity};",
+        """/// The file key of an age file, for one AGE-SECRET-KEY-1 identity.
+#[total]
+pub fn age_file_key(identity_text: &[u8], file: &[u8]) -> Option<[u8; 16]>
+    ensures opened {
+        (key : List ℕ) → result ≡ Some key →
+            (secret : List ℕ) × (size : ℕ)
+                × IsIdentity identity_text.now secret
+                × IsHeader secret key (take size file.now)
+    }
+{
+    let Some(secret) = parse_identity(identity_text) else { return None; };
+    let Some(header) = open_header(&secret, file) else { return None; };
+    Some(header.key)
+}""",
+        ("aead", "base64", "hkdf", "hmac", "x25519"),
+        ghosts=("from Rattle.stack_age.specs.Identity use IsIdentity",
+                "from Rattle.stack_age.specs.Header use IsHeader"),
     ),
     "ascii": Library(
         "Parse decimal and hexadecimal digits with checked decimal accumulation",
