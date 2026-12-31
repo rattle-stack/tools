@@ -99,24 +99,24 @@ pub fn read_packet(key: &[u8; 32], nonce: &[u8; 12], header: &[u8], body: &mut [
     ),
     "age": Library(
         "Open the header and payload of an age file",
-        "use stack_age::{open_header, parse_identity};",
-        """/// The file key of an age file, for one AGE-SECRET-KEY-1 identity.
+        "use stack_age::{Header, open_header, parse_identity};",
+        """/// Open the header of an age file with the text of one AGE-SECRET-KEY-1 identity.
 #[total]
-pub fn age_file_key(identity_text: &[u8], file: &[u8]) -> Option<[u8; 16]>
+pub fn age_header(identity_text: &[u8], file: &[u8]) -> Option<Header>
     ensures opened {
-        (key : List ℕ) → result ≡ Some key →
-            (secret : List ℕ) × (size : ℕ)
+        (header : AgeHeader) → result ≡ Some header →
+            (secret : List ℕ)
                 × IsIdentity identity_text.now secret
-                × IsHeader secret key (take size file.now)
+                × IsHeader secret header.key (take header.size file.now)
     }
 {
     let Some(secret) = parse_identity(identity_text) else { return None; };
-    let Some(header) = open_header(&secret, file) else { return None; };
-    Some(header.key)
+    open_header(&secret, file)
 }""",
         ("aead", "base64", "hkdf", "hmac", "x25519"),
         ghosts=("from Rattle.stack_age.specs.Identity use IsIdentity",
-                "from Rattle.stack_age.specs.Header use IsHeader"),
+                "from Rattle.stack_age.specs.Header use IsHeader",
+                "from Rattle.stack_age.types use header-Header as AgeHeader"),
     ),
     "ascii": Library(
         "Parse decimal and hexadecimal digits with checked decimal accumulation",

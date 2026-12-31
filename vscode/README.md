@@ -1,6 +1,6 @@
 # Rattle and AnTT for VS Code
 
-Edit [Rattle](https://github.com/anthropics/rattle) programs in `.rt` files and AnTT proofs in `.antt` files. Version 0.2.0 adds completions, local navigation, structural diagnostics and indentation formatting for Rattle. Both languages keep syntax highlighting, snippets, bracket pairing, comment commands and the `$rattle` task matcher.
+Edit [Rattle](https://github.com/anthropics/rattle) programs in `.rt` files and AnTT proofs in `.antt` files. Rattle files get completions, local navigation, structural diagnostics and indentation formatting. Version 0.3.0 adds [importing a saved build log](#import-saved-proof-goals), which jumps from an open proof goal to its clause. Both languages keep syntax highlighting, snippets, bracket pairing, comment commands and the `$rattle` task matcher.
 
 The independent RattleStack extension works offline. Its JavaScript runs in the desktop VS Code extension host and reads open Rattle documents and the diagnostic setting. The explicit saved-log import command also reads a chosen local log and matching files in a chosen local source folder. It has no runtime dependencies. It never follows source imports, contacts a server, evaluates your project or runs a compiler. The language features also work in an untrusted workspace.
 
@@ -37,7 +37,7 @@ In [Core math](https://github.com/rattle-stack/core/tree/main/math), the grammar
 
 ## Install locally
 
-Use desktop VS Code 1.85 or later. Download [Rattle and AnTT 0.2.0](https://github.com/rattle-stack/tools/releases/download/rattle-init-v0.5.0/rattle-antt.vsix), choose **Extensions → … → Install from VSIX…** and select it.
+Use desktop VS Code 1.85 or later. Download [Rattle and AnTT 0.3.0](https://github.com/rattle-stack/tools/releases/download/rattle-init-v0.10.0/rattle-antt.vsix), choose **Extensions → … → Install from VSIX…** and select it.
 
 To build a local copy with Node.js 22+ and npm, run these commands from the `vscode` directory of the Tools checkout.
 
