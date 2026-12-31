@@ -2,6 +2,7 @@
 
 const assert = require('node:assert/strict')
 const { test } = require('node:test')
+const { execFileSync } = require('node:child_process')
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const { tmpdir } = require('node:os')
@@ -121,6 +122,15 @@ test('an out-of-root symlink cannot turn a log path into a source match', async 
   const { diagnostics: [warning] } = await importBuildLog(log, root)
   assert.equal(warning.file, log)
   assert.match(warning.message, /no unique clause match/)
+})
+
+test('a pipe or a folder in place of the log is refused without waiting', { skip: process.platform === 'win32', timeout: 5000 }, async t => {
+  const root = await fs.mkdtemp(path.join(tmpdir(), 'rattle-log-pipe-'))
+  t.after(() => fs.rm(root, { recursive: true, force: true }))
+  const pipe = path.join(root, 'build.log')
+  execFileSync('mkfifo', [pipe])
+  await assert.rejects(importBuildLog(pipe, root), /not regular/)
+  await assert.rejects(importBuildLog(root, root), /not regular/)
 })
 
 test('the registered command imports and clears its own diagnostics, and cancellation preserves them', async () => {

@@ -1,5 +1,6 @@
 'use strict'
 
+const { constants } = require('node:fs')
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const { analyze } = require('./language')
@@ -84,10 +85,9 @@ function inside(root, file) {
 }
 
 async function readText(file, maxBytes) {
-  // Check before opening too: a pipe or device is not a readable text file.
-  const info = await fs.stat(file)
-  if (!info.isFile() || info.size > maxBytes) throw new Error('File is not regular or exceeds the size limit.')
-  const handle = await fs.open(file, 'r')
+  // Look only at the file that is open, since its path could lead elsewhere by then. Without
+  // O_NONBLOCK, which Windows does not have, opening a pipe would wait for a writer.
+  const handle = await fs.open(file, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0))
   try {
     const stat = await handle.stat()
     if (!stat.isFile() || stat.size > maxBytes) throw new Error('File is not regular or exceeds the size limit.')
