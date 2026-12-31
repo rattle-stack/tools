@@ -17,7 +17,7 @@ function parseBuildLog(text) {
   let functionName, location, sawGoal = false
   for (const [index, raw] of text.split(/\r\n|\r|\n/).entries()) {
     const line = raw.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '')
-    const header = /^error: `([^`]+)` has goals that its tactic doesn't prove/.exec(line)
+    const header = /^error: `([^`]+)` has goals that (?:its tactic doesn't prove|proofs\/ doesn't answer)/.exec(line)
     if (header) {
       functionName = header[1]
       location = undefined
@@ -61,14 +61,17 @@ function clauseIndex(text) {
 }
 
 function matchClause(goal, text, index = clauseIndex(text)) {
-  let functions = index.filter(symbol => symbol.name === goal.function)
+  // The compiler joins a function's modules and its name with `-`, which no name in Rattle contains.
+  const name = goal.function.slice(goal.function.lastIndexOf('-') + 1)
+  let functions = index.filter(symbol => symbol.name === name)
   if (functions.length > 1) {
     // A repeated name may belong to another module in the same file.
     functions = functions.filter(symbol => pointAt(text, symbol.start).line + 1 === goal.declaration)
   }
   if (functions.length !== 1) return
-  const returns = goal.name.startsWith('returns-clause-')
-  const label = returns ? goal.name.slice('returns-clause-'.length) : goal.name
+  // `returns-clause-LABEL` for the last expression, `returns-then-CONDITION-clause-LABEL` for an earlier return.
+  const returns = /^returns-(?:.+-)?clause-([^-]+)$/.exec(goal.name)
+  const label = returns ? returns[1] : goal.name
   const clauses = functions[0].children.filter(child => child.name === label && (!returns || child.detail === 'ensures'))
   if (clauses.length === 1) return clauses[0]
 }

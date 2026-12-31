@@ -1,0 +1,72 @@
+error: `header-half` has goals that its tactic doesn't prove
+ --> modules/src/header.rt:2:1
+  |
+2 | pub fn half(a: u8, stop: bool) -> u8
+  | ^
+      this-call : ThisCall
+      args : { a : ℕ; stop : Bool; }
+      ranges : { a : args.a < (2 ^ 8); }
+      if-stop : { is : args.stop ≡ true; }
+    goal returns-then-stop-clause-small, line 7 : ⟦result < 5⟧ where result = 9
+      -- change the statement, or bring in a hypothesis that rules out the values shown — `grind_qf`: the goal does not follow.
+      -- The hypotheses hold, and the goal fails, where it asks for `Rattle.logtry.contracts.header-half-ensures-small {𝓁} record {} known.this-call known.args.a known.args.stop 9`, at `known.args.stop`
+      -- = `std.Bool.true`, `known.args.a` = `0`
+    goal returns-then-stop-clause-same, line 7 : ⟦result ≡ a⟧ where a = args.a, result = 9
+      -- change the statement, or bring in a hypothesis that rules out the values shown — `grind_qf`: the goal does not follow.
+      -- The hypotheses hold, and the goal fails, where it asks for `Rattle.logtry.contracts.header-half-ensures-same {𝓁} record {} known.this-call known.args.a known.args.stop 9`, at `known.args.a` = `0`
+      -- `known.args.stop` = `std.Bool.true`
+      -- no longer known: if-stop
+      if-stop : { is : args.stop ≡ false; }
+    goal returns-clause-small, line 9 : ⟦result < 5⟧ where result = args.a / 2
+      -- change the statement, or bring in a hypothesis that rules out the values shown — `grind_qf`: the goal does not follow.
+      -- The hypotheses hold, and the goal fails, where it asks for `Rattle.logtry.contracts.header-half-ensures-small {𝓁} record {} known.this-call known.args.a known.args.stop (Prim.Native.Nat.◌/◌ known.args.a 2)`
+      -- at `Prim.Native.Nat.◌/◌ known.args.a 2` = `5`, `known.args.a` = `10`, `known.args.stop` = `std.Bool.false`, `Prim.Native.Nat.◌%◌ known.args.a 2` = `0`
+    goal returns-clause-same, line 9 : ⟦result ≡ a⟧ where a = args.a, result = args.a / 2
+      -- change the statement, or bring in a hypothesis that rules out the values shown — `grind_qf`: the goal does not follow.
+      -- The hypotheses hold, and the goal fails, where it asks for `Rattle.logtry.contracts.header-half-ensures-same {𝓁} record {} known.this-call known.args.a known.args.stop (Prim.Native.Nat.◌/◌ known.args.a 2)`
+      -- at `Prim.Native.Nat.◌/◌ known.args.a 2` = `0`, `known.args.a` = `1`, `Prim.Native.Nat.◌%◌ known.args.a 2` = `1`, `known.args.stop` = `std.Bool.false`
+    if a goal is false, fix the code, its contract or an invariant
+    otherwise answer each goal in proofs/, like this:
+      from RattleGenerated.Prelude use ThisTarget
+      mod proofs ⦃this_target : ThisTarget⦄ where
+      from Rattle.logtry.crate.needs use header-half-returns-then-stop-clause-small-goal
+      pub header-half-returns-then-stop-clause-small {𝓁} : header-half-returns-then-stop-clause-small-goal {𝓁}
+      -- A tactic sees inside an `unfoldable` spec only with the line `unfolding NAME` here.
+      header-half-returns-then-stop-clause-small known = grind_qf
+
+error: `header-count` has goals that its tactic doesn't prove
+  --> modules/src/header.rt:12:1
+   |
+12 | pub fn count(text: &[u8]) -> usize
+   | ^
+    given loop-n : header-count-loop-n → Type κ
+      -- header-count-loop-n is { this-call : ThisCall; args : { text : slice-RefSlice-Value ℕ; }; text : slice-RefSlice-Value ℕ; n : ℕ; n-initial : ℕ; target : Target; }
+      -- each loop's invariant is ⊤ until Invariants.antt gives these
+      this-call : ThisCall
+      args : { text : slice-RefSlice-Value ℕ; }
+      target : Target
+      target-width : address_space target ≡ 2 ^ usize_bits
+      ranges : { text-length : (2 * (length args.text.now)) < (address_space target); text-items : EachItem ℕ (λ item. item < (2 ^ 8)) args.text.now; }
+      loop-n : { n : ℕ; invariant : ⊤; }
+      ranges-loop-n : { n : loop-n.n < (address_space target); }
+      len : { result : ℕ; ensures : { value : ⟦result ≡ length self.now⟧ where self = args.text, result = len.result; }; range : len.result < (address_space target); }
+      loop-n-test : { is : loop-n.n < len.result; }
+      -- no longer known: loop-n-test
+      loop-n-test : { is : len.result ≤ loop-n.n; }
+    goal returns-clause-known, line 19 : ⟦result ≡ 3⟧ where result = loop-n.n
+    give those in proofs/Invariants.antt, like this:
+      from RattleGenerated.Prelude use ThisTarget
+      mod invariants ⦃this_target : ThisTarget⦄ where
+      from Rattle.logtry.crate.given use header-count-given
+      abbrev pub header-count {𝓁} : header-count-given {𝓁, _}
+      header-count = record { loop-n = ..; }
+    if a goal is false, fix the code, its contract or an invariant
+    otherwise answer each goal in proofs/, like this:
+      from RattleGenerated.Prelude use ThisTarget
+      mod proofs ⦃this_target : ThisTarget⦄ where
+      from Rattle.logtry.crate.needs use header-count-returns-clause-known-goal
+      pub header-count-returns-clause-known {𝓁} : header-count-returns-clause-known-goal {𝓁}
+      -- A tactic sees inside an `unfoldable` spec only with the line `unfolding NAME` here.
+      header-count-returns-clause-known known = grind_qf
+
+found 2 errors

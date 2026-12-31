@@ -35,6 +35,26 @@ test('wrapped goals retain their own names, lines and file, without inheriting a
   }), ['lower', 'upper'])
 })
 
+test('a real log matches functions in a module and the goals of an early return', async () => {
+  const text = await read('modules/src/header.rt')
+  const goals = parseBuildLog(await read('modules.log'))
+  assert.deepEqual(goals.map(goal => {
+    const span = matchClause(goal, text)
+    return [goal.function, goal.name, text.slice(0, span.start).split('\n').length, text.slice(span.start, span.end)]
+  }), [
+    ['header-half', 'returns-then-stop-clause-small', 3, 'small'],
+    ['header-half', 'returns-then-stop-clause-same', 4, 'same'],
+    ['header-half', 'returns-clause-small', 3, 'small'],
+    ['header-half', 'returns-clause-same', 4, 'same'],
+    ['header-count', 'returns-clause-known', 13, 'known'],
+  ])
+})
+
+test('goals that proofs/ does not answer are read too', () => {
+  const [goal] = parseBuildLog("error: `header-half` has goals that proofs/ doesn't answer\n --> a.rt:2:1\n    goal returns-clause-same, line 9 : ⟦true⟧\n")
+  assert.deepEqual([goal.function, goal.path, goal.name], ['header-half', 'a.rt', 'returns-clause-same'])
+})
+
 test('a later diagnostic location cannot retroactively bind a goal, and malformed line numbers are ignored', () => {
   const text = [
     "error: `sample` has goals that its tactic doesn't prove",
