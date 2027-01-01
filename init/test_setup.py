@@ -138,6 +138,12 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(self.setup("release", "--with", f"core-binary@{init.CORE_VERSION}")["direct"],
                          ["binary"])
 
+    def test_enroll_brings_passkey(self):
+        report = self.setup("site", "--with", "enroll")
+        self.assertEqual(report["direct"], ["enroll", "passkey"])
+        self.assertEqual(report["example_libraries"], ["enroll", "passkey"])
+        self.assertEqual(rattle_lock.check_project(Path("site"))["direct"], ["enroll", "passkey"])
+
     def test_every_supported_combination_uses_the_original_scaffold(self):
         self.assertEqual(init.LIBRARIES.keys(), EXPECTED_USES.keys())
         self.assertEqual(setup.EXAMPLES.keys(), EXPECTED_USES.keys())
@@ -165,7 +171,7 @@ class SetupTests(unittest.TestCase):
                     self.assertEqual(standard["BUILD.bazel"].count(init.label(key)), int(key in selected))
                 for n, key in enumerate(selected, 1):
                     for symbol in setup._symbols(key):
-                        self.assertIn(f"pub fn {symbol}(", standard["src/lib.rt"])
+                        self.assertRegex(standard["src/lib.rt"], rf"pub fn {symbol}[(<]")
                         self.assertIn(f"use client::{symbol};", files["example/src/main.rt"])
                     self.assertIn(f"return {n};", files["example/src/main.rt"])
 

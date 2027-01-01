@@ -170,6 +170,9 @@ See the [locked build reference](https://github.com/rattle-stack/tools/blob/main
 Repeat `--with` at creation time to include multiple examples. For instance,
 `rattle-init geometry --with linear --with math` creates two examples.
 
+A new project with `enroll` also selects `passkey`, because its starter uses a type from there.
+To add it to a project that you have, name both: `rattle-add enroll passkey`.
+
 | Library | What it does | Also builds |
 | --- | --- | --- |
 | [aead](https://github.com/rattle-stack/core/tree/v0.15.0/aead) | Encrypt and authenticate with ChaCha20-Poly1305 | chacha20, poly1305, tagcmp |
@@ -190,6 +193,7 @@ Repeat `--with` at creation time to include multiple examples. For instance,
 | [checksum](https://github.com/rattle-stack/core/tree/v0.15.0/checksum) | Compute Adler-32, Fletcher-16 and the Internet checksum | — |
 | [crc](https://github.com/rattle-stack/core/tree/v0.15.0/crc) | Compute CRC-32 and CRC-16/CCITT-FALSE, whole or in pieces | — |
 | [ed25519](https://github.com/rattle-stack/core/tree/v0.15.0/ed25519) | Sign messages and check signatures with Ed25519 | sha512 |
+| [enroll](https://github.com/rattle-stack/core/tree/v0.15.0/enroll) | Check the registration of a passkey on the server | ed25519, hmac, json, jws, jwt, numbers, p256, passkey, sha256, sha512, tagcmp |
 | [frames](https://github.com/rattle-stack/core/tree/v0.15.0/frames) | Read length-prefixed messages and report split or oversized frames | binary, bytes |
 | [hex](https://github.com/rattle-stack/core/tree/v0.15.0/hex) | Encode and decode hexadecimal with a proved round trip | — |
 | [hkdf](https://github.com/rattle-stack/core/tree/v0.15.0/hkdf) | Derive keys with HKDF-SHA-256 | hmac, sha256, tagcmp |

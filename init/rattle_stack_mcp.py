@@ -73,6 +73,7 @@ _CORE_TAGS = {
     "checksum": "checksum adler32 fletcher internet-checksum integrity zlib",
     "crc": "checksum crc32 crc16 integrity",
     "ed25519": "cryptography signature signing authentication eddsa curve25519",
+    "enroll": "cryptography passkey webauthn registration credential authentication fido2 attestation",
     "frames": "streaming packet networking framing protocols length-prefix",
     "hex": "encoding hexadecimal base16 text",
     "hkdf": "cryptography kdf key-derivation",

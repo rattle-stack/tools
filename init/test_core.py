@@ -22,7 +22,8 @@ EXPECTED_USES = {
     "ascii": [], "base32": [], "base64": [], "binary": ["bytes"],
     "bits": [], "blake2b": [], "blake2s": [], "bytes": [], "calendar": [], "chacha20": [],
     "checkpoint": ["base64", "ed25519", "hex", "merkle", "sha256"], "checksum": [], "crc": [],
-    "ed25519": ["sha512"], "frames": ["binary"], "hex": [], "hkdf": ["hmac", "sha256"], "hmac": ["sha256", "tagcmp"],
+    "ed25519": ["sha512"], "enroll": ["json", "jws", "jwt", "p256", "passkey", "sha256"],
+    "frames": ["binary"], "hex": [], "hkdf": ["hmac", "sha256"], "hmac": ["sha256", "tagcmp"],
     "hpke": ["aead", "chacha20", "hkdf", "hmac", "poly1305", "sha256", "x25519"],
     "inverse": ["numbers"], "json": [], "jwk": ["json", "jws", "jwt", "p256", "sha256"],
     "jws": ["ed25519", "hmac", "p256", "sha256"], "jwt": ["hmac", "json", "jws"],
@@ -45,11 +46,16 @@ def expected_closure(names):
         reachable = extended
 
 
+def paired(names):
+    """What a new project selects. The starter for enroll also names a type of passkey."""
+    return tuple(key for key in EXPECTED_USES if key in names or key == "passkey" and "enroll" in names)
+
+
 def all_selections():
     """Every choice of up to three targets, and every choice that leaves out at most two."""
     count = len(EXPECTED_USES)
     for size in (0, 1, 2, 3, count - 2, count - 1, count):
-        yield from itertools.combinations(EXPECTED_USES, size)
+        yield from map(paired, itertools.combinations(EXPECTED_USES, size))
 
 
 def cli_selections():
@@ -59,7 +65,7 @@ def cli_selections():
         return
     yield ()
     for key in EXPECTED_USES:
-        yield (key,)
+        yield paired((key,))
     yield ("binary", "frames")
     yield ("linear", "matrix")
     yield ("frames", "matrix")
@@ -121,6 +127,18 @@ class PackageTests(unittest.TestCase):
                     preview = json.loads(self.invoke(check.main, "--json", "--dry-run"))
                     self.assertEqual(preview["status"], "dry_run")
                     self.assertEqual(preview["target"], "//:" + app)
+
+    def test_enroll_brings_passkey_to_a_new_project_only(self):
+        self.assertIn("direct targets: enroll, passkey", self.invoke(init.main, "site", "--with", "enroll"))
+        self.assertEqual(add.inspect(Path("site"))[1], ("enroll", "passkey"))
+        source = Path("site/src/lib.rt").read_text(encoding="utf-8")
+        self.assertIn("Policy as PasskeyPolicy", source)
+        self.assertIn("PasskeyPolicy::new(rp_id, origin)", init.LIBRARIES["enroll"].example)
+        self.invoke(init.main, "logins", "--with", "passkey")
+        self.assertEqual(add.inspect(Path("logins"))[1], ("passkey",))
+        self.invoke(init.main, "later")
+        self.invoke(add.main, "--project", "later", "enroll")
+        self.assertEqual(add.inspect(Path("later"))[1], ("enroll",))
 
     def test_static_metadata(self):
         self.assertIn("binary", self.invoke(init.main, "--list"))

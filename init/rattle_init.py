@@ -368,6 +368,38 @@ pub fn sign_note(seed: &[u8; 32], note: &[u8]) -> [u8; 64]
         ("sha512",),
         ghosts=("use Rattle.stack_ed25519.specs as ed25519_spec",),
     ),
+    "enroll": Library(
+        "Check the registration of a passkey on the server",
+        "use stack_enroll::{Algorithms, Registration, verify as verify_registration};",
+        """/// Check the registration of a passkey, and hand back what a server stores: the credential id, the public key, the
+/// sign count and the flags. `challenge` is the random bytes that you sent for this registration. Accept them once.
+/// Then see that no user has this credential id yet, and store it for the user who started the registration. Both
+/// are left to you.
+///
+/// Only the attestation format `none` is accepted. It proves nothing about the device, and no signature is
+/// checked. The first login shows that the user has the private key.
+#[total]
+pub fn passkey_registration<'a>(
+    rp_id: &[u8], origin: &[u8], challenge: &[u8], client_data: &[u8], attestation_object: &'a [u8],
+) -> Option<Registration<'a>>
+    ensures verified { (found : enroll_types.Registration) → result ≡ Some found → found.user_verified ≡ true }
+    ensures accepted {
+        (found : enroll_types.Registration) → result ≡ Some found
+            → (policy : passkey_types.Policy) × (algorithms : enroll_types.Algorithms)
+                × (policy.rp_id ≡ rp_id) × (policy.origin ≡ origin)
+                × enroll_spec.Accepted policy algorithms challenge.now client_data.now attestation_object.now found
+    }
+{
+    let policy = PasskeyPolicy::new(rp_id, origin);
+    match verify_registration(&policy, Algorithms::all(), challenge, client_data, attestation_object) {
+        Ok(found) => Some(found),
+        Err(_) => None,
+    }
+}""",
+        ("json", "jws", "jwt", "p256", "passkey", "sha256"),
+        ghosts=("use Rattle.stack_enroll.specs as enroll_spec", "use Rattle.stack_enroll.types as enroll_types",
+                "use Rattle.stack_passkey.types as passkey_types"),
+    ),
     "frames": Library(
         "Read length-prefixed messages and report split or oversized frames",
         "use stack_frames::read_frame;",
@@ -752,7 +784,10 @@ pub fn es256_signed(key: &[u8; 64], message: &[u8], signature: &[u8; 64]) -> boo
         "use stack_passkey::{Login, Policy as PasskeyPolicy, decode_cose_key, verify as verify_passkey};",
         """/// Check a passkey login. `key` is the public key from registration, in its COSE form. `challenge` is the
 /// random bytes that you sent for this login. Accept them once. `stored_count` is the sign count from the last
-/// login. After a login, store the new one. Whose key this is, and the registration, are left to you.
+/// login, or from the registration. After a login, store the new one. Whose key this is, is left to you.
+///
+/// `stack_enroll` checks a registration. The key that it gives is decoded already, so pass that one to `verify` of
+/// `stack_passkey`, without `decode_cose_key`.
 #[total]
 pub fn passkey_login(
     key: &[u8], rp_id: &[u8], origin: &[u8], challenge: &[u8], stored_count: u32, authenticator_data: &[u8],
@@ -1068,6 +1103,15 @@ pub fn xwing_receive(seed: &[u8; 32], ciphertext: &[u8; 1120]) -> Option<[u8; 32
         ghosts=("from std.Option use some", "use Rattle.stack_xwing.specs as xwing_spec"),
     ),
 }
+
+
+# The starter for a library on the left also uses a type of the one on the right, and Rattle code can only name
+# its direct dependencies. So a new project selects both.
+COMPANIONS = {"enroll": "passkey"}
+
+
+def with_companions(libs) -> tuple[str, ...]:
+    return tuple(sorted({*libs, *(COMPANIONS[lib] for lib in libs if lib in COMPANIONS)}))
 
 
 def label(lib: str) -> str:
@@ -1427,6 +1471,7 @@ def main(argv: list[str] | None = None) -> int:
         unknown = sorted(set(libraries) - set(LIBRARIES))
         if unknown:
             parser.error(f"unknown Core libraries {', '.join(unknown)}. Use --list.")
+        libraries = with_companions(libraries)
         if any(args.name == f"stack_{lib}" for lib in libraries):
             parser.error("Project name conflicts with a selected Core crate.")
         files = _files(args.name, command, args.vscode, libraries)
