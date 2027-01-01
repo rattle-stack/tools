@@ -106,7 +106,15 @@ EXAMPLES = {
         bot_keys, no_keys, b"sig1", b"\"https://prices.example\"", bot_input, claimed_signature, b"GET", b"/items",
         b"?page=2", 1800000030,
     ).is_some();
-    if !bot_known || bot_other_query || bot_query_open || bot_moved || bot_posed"""),
+    // The same request, if prices.example does have this key.
+    let other_bot_known = match known_bot(
+        no_keys, bot_keys, b"sig1", b"\"https://prices.example\"", bot_input, claimed_signature, b"GET", b"/items",
+        b"?page=2", 1800000030,
+    ) {
+        Some(bot) => bot == b"prices.example",
+        None => false,
+    };
+    if !bot_known || !other_bot_known || bot_other_query || bot_query_open || bot_moved || bot_posed"""),
     "bytes": ("port", "if port(0x01, 0xbb) != 443"),
     "calendar": ("february_days", "if february_days(2000) != 29 || february_days(1900) != 28 || february_days(2024) != 29"),
     "cbor": ("battery_report", """// The report {"id": 7, "level": 93}.

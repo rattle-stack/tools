@@ -20,7 +20,7 @@ MAX_INPUT = 1024 * 1024
 NAME = re.compile(r"[a-z][a-z0-9_-]{0,47}")
 TOOLS = ("workspace", "project", "why", "search", "package", "contracts", "diff",
          "preview", "model", "proof_goals")
-INSTALL = 'Install the optional components with python -m pip install "rattle-init[mcp]==0.16.0".'
+INSTALL = 'Install the optional components with python -m pip install "rattle-init[mcp]==0.17.0".'
 
 
 def register(sub):
