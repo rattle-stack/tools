@@ -20,7 +20,7 @@ MAX_INPUT = 1024 * 1024
 NAME = re.compile(r"[a-z][a-z0-9_-]{0,47}")
 TOOLS = ("workspace", "project", "why", "search", "package", "contracts", "diff",
          "preview", "model", "proof_goals")
-INSTALL = 'Install the optional components with python -m pip install "rattle-init[mcp]==0.10.0".'
+INSTALL = 'Install the optional components with python -m pip install "rattle-init[mcp]==0.11.0".'
 
 
 def register(sub):
@@ -56,7 +56,7 @@ def _read(root, name, suffixes, limit=MAX_INPUT):
 # The public directory's tags for bundled Core, so a search such as "packet" finds a reader offline.
 _CORE_TAGS = {
     "aead": "cryptography encryption aead chacha20-poly1305 authentication",
-    "age": "cryptography age file decrypt encryption identity x25519",
+    "age": "cryptography age file decrypt encrypt encryption identity x25519",
     "ascii": "text numbers ascii parsing digits decimal hexadecimal",
     "base64": "encoding base64 text decode rfc4648",
     "binary": "networking protocols parsing endianness packet big-endian little-endian",
@@ -77,7 +77,7 @@ _CORE_TAGS = {
     "linear": "geometry vectors math graphics",
     "math": "numerics floats inverse-sqrt math",
     "matrix": "graphics vectors math transforms matrix",
-    "minisig": "cryptography signature minisign verify download release authenticity",
+    "minisig": "cryptography signature minisign verify sign signing download release authenticity",
     "numbers": "gcd lcm number-theory arithmetic",
     "poly1305": "cryptography mac authentication one-time",
     "queue": "queue buffers fifo streaming ring-buffer",

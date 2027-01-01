@@ -8,7 +8,7 @@ import sys
 from typing import NamedTuple
 
 
-__version__ = "0.10.0"
+__version__ = "0.11.0"
 
 
 def version_flag(parser: argparse.ArgumentParser) -> None:
@@ -68,8 +68,8 @@ _GUIDE = (
 
 # One reviewed source archive, independently selectable Bazel targets.
 # Bump the revision and checksum together after the Core verification run.
-CORE_VERSION = "0.8.0"
-CORE_SHA256 = "dd29d07ad14af2e09377c4b5d5155bc895f7ae22b56aa627b6e227e6f0d58e5c"
+CORE_VERSION = "0.10.0"
+CORE_SHA256 = "dfde8f22915660604be484b85b91da3c037f12a47a01ddac8b8daca6824755d4"
 CORE_URL = (f"https://github.com/rattle-stack/core/releases/download/v{CORE_VERSION}/"
             f"rattlestack-core-{CORE_VERSION}.zip")
 
@@ -98,7 +98,7 @@ pub fn read_packet(key: &[u8; 32], nonce: &[u8; 12], header: &[u8], body: &mut [
         ghosts=("use Rattle.stack_aead.specs as aead_spec",),
     ),
     "age": Library(
-        "Open the header and payload of an age file",
+        "Open and write age files",
         "use stack_age::{Header, open_header, parse_identity};",
         """/// Open the header of an age file with the text of one AGE-SECRET-KEY-1 identity.
 #[total]
@@ -381,7 +381,7 @@ pub fn from_axes(horizontal: (f32, f32), vertical: (f32, f32)) -> (f32, f32, f32
         ("linear",),
     ),
     "minisig": Library(
-        "Check minisign signatures of downloads",
+        "Check minisign signatures and sign files",
         "use stack_minisig::{parse_key, parse_signature, verify_hashed};",
         """/// Approve a download from its public key, its .minisig file and its BLAKE2b-512 hash.
 #[total]

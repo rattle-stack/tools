@@ -2,7 +2,7 @@
   "name": "rattle-antt",
   "displayName": "Rattle and AnTT",
   "description": "Complete and navigate Rattle code, check structure and format indentation offline. Highlight AnTT proofs and jump to build diagnostics.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publisher": "rattle-stack",
   "license": "Apache-2.0",
   "private": true,
