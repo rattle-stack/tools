@@ -3,7 +3,7 @@
   "name": "io.github.rattle-stack/rattlestack",
   "title": "RattleStack",
   "description": "Read-only Rattle project tools: find libraries, explain a lock, diff contracts, read proof goals.",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "websiteUrl": "https://github.com/rattle-stack/tools/blob/main/init/MCP.md",
   "repository": {
     "url": "https://github.com/rattle-stack/tools",
@@ -15,13 +15,13 @@
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "rattle-init",
-      "version": "0.14.0",
+      "version": "0.15.0",
       "runtimeHint": "uvx",
       "runtimeArguments": [
         {
           "type": "named",
           "name": "--with",
-          "value": "rattle-init[mcp]==0.14.0",
+          "value": "rattle-init[mcp]==0.15.0",
           "description": "Adds the optional MCP SDK and the contract and proof-log readers."
         }
       ],

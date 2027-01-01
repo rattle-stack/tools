@@ -7,7 +7,7 @@ The RattleStack MCP server gives an editor or agent ten read-only tools over sta
 Use a dedicated Python 3.11+ environment. The optional [official MCP SDK](https://py.sdk.modelcontextprotocol.io/) is installed only with the MCP extra.
 
 ```sh
-python3 -m pip install "rattle-init[mcp]==0.14.0"
+python3 -m pip install "rattle-init[mcp]==0.15.0"
 rattle-stack setup receiver --with frames --no-workflow
 cd receiver
 rattle-stack demo --out vault
@@ -63,7 +63,7 @@ The [plugin](https://github.com/rattle-stack/tools/tree/main/plugin) starts the 
 A client that launches servers with `uvx` can use the package's own command. The `--with` option brings in the MCP SDK and both readers.
 
 ```sh
-uvx --with "rattle-init[mcp]==0.14.0" rattle-init@0.14.0 mcp --root /path/to/receiver
+uvx --with "rattle-init[mcp]==0.15.0" rattle-init@0.15.0 mcp --root /path/to/receiver
 ```
 
 `rattle-init mcp` reaches the server only when `--root` is present. Without it the command still creates a project named `mcp`. The server's name in the [MCP Registry](https://registry.modelcontextprotocol.io/) is `io.github.rattle-stack/rattlestack`.
