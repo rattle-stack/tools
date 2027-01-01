@@ -63,6 +63,27 @@ listed. `--json` has those too.
 It reads the compiled program, so a function that the compiler inlined counts as part of its caller, and one
 that it left out is not listed. A debug build keeps more of them apart. The exit code stays the same.
 
+## Check that your test can fail
+
+Break the library on purpose, keep its answers right, and run the test again. It should be caught. Doing that
+to 13 libraries of RattleStack Core in 18 ways [found two gaps](https://github.com/rattle-stack/core/pull/66).
+Both came from the inputs:
+
+- **The first difference is always at the same byte.** None of the six secrets starts with a 7, so a comparison
+  with `[7u8; 32]` that stops early stops at byte 0 every time. Compare with zeros, or let the secret choose
+  which byte is wrong:
+
+```rust
+let mut forged = tag;
+for i in 0..32 { forged[i] = tag[i] ^ ((i as u8 == secret[0] % 32) as u8); }
+```
+
+- **A rare case that no secret reaches**, such as the last reduction of a sum. Choose the other inputs so that
+  one of the six secrets reaches it. `--coverage` helps to find such branches.
+
+Two secrets can also turn into the same key. `secret[i] ^ secret[i + 16]` is zero for the secret of zeros and
+for the secret of ones.
+
 ## What it does not show
 
 This is a test, not a proof. It covers the secrets and lengths that ran, in the build that ran. For each
