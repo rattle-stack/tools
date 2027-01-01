@@ -164,9 +164,9 @@ class SetupTests(unittest.TestCase):
                     self.assertEqual(source.count(lib.example), int(key in selected))
                     self.assertEqual(standard["BUILD.bazel"].count(init.label(key)), int(key in selected))
                 for n, key in enumerate(selected, 1):
-                    symbol = setup.EXAMPLES[key][0]
-                    self.assertIn(f"pub fn {symbol}(", standard["src/lib.rt"])
-                    self.assertIn(f"use client::{symbol};", files["example/src/main.rt"])
+                    for symbol in setup._symbols(key):
+                        self.assertIn(f"pub fn {symbol}(", standard["src/lib.rt"])
+                        self.assertIn(f"use client::{symbol};", files["example/src/main.rt"])
                     self.assertIn(f"return {n};", files["example/src/main.rt"])
 
     def test_all_starters_with_repeated_and_versioned_choices(self):
@@ -178,7 +178,7 @@ class SetupTests(unittest.TestCase):
         project = Path("all_starters")
         self.assertEqual(rattle_lock.check_project(project)["closure"], keys)
         main = (project / "example/src/main.rt").read_text(encoding="utf-8")
-        for symbol, _ in setup.EXAMPLES.values():
+        for symbol in [name for key in keys for name in setup._symbols(key)]:
             self.assertEqual(main.count(f"use all_starters::{symbol};"), 1)
             self.assertIn(f"{symbol}(", main)
         self.assertEqual(re.findall(r"return (\d+);", main), [str(i) for i in range(1, len(keys) + 1)])

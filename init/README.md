@@ -197,15 +197,16 @@ Repeat `--with` at creation time to include multiple examples. For instance,
 | [hpke](https://github.com/rattle-stack/core/tree/v0.15.0/hpke) | Encrypt to a public key with HPKE | aead, chacha20, hkdf, hmac, poly1305, sha256, tagcmp, x25519 |
 | [inverse](https://github.com/rattle-stack/core/tree/v0.15.0/inverse) | Find a modular inverse, or learn that there is none | numbers |
 | [json](https://github.com/rattle-stack/core/tree/v0.15.0/json) | Read JSON strictly, without copying it | — |
-| [jwk](https://github.com/rattle-stack/core/tree/v0.15.0/jwk) | Find an Ed25519 public key in a JSON Web Key Set | ed25519, hmac, json, jws, jwt, sha256, sha512, tagcmp |
-| [jws](https://github.com/rattle-stack/core/tree/v0.15.0/jws) | Make and check signed tokens in the compact form of JWS | ed25519, hmac, sha256, sha512, tagcmp |
-| [jwt](https://github.com/rattle-stack/core/tree/v0.15.0/jwt) | Check JSON Web Tokens: signature, header, dates, issuer and audience | ed25519, hmac, json, jws, sha256, sha512, tagcmp |
+| [jwk](https://github.com/rattle-stack/core/tree/v0.15.0/jwk) | Find an Ed25519 or P-256 public key in a JSON Web Key Set | ed25519, hmac, json, jws, jwt, numbers, p256, sha256, sha512, tagcmp |
+| [jws](https://github.com/rattle-stack/core/tree/v0.15.0/jws) | Make and check signed tokens in the compact form of JWS | ed25519, hmac, numbers, p256, sha256, sha512, tagcmp |
+| [jwt](https://github.com/rattle-stack/core/tree/v0.15.0/jwt) | Check JSON Web Tokens: signature, header, dates, issuer and audience | ed25519, hmac, json, jws, numbers, p256, sha256, sha512, tagcmp |
 | [linear](https://github.com/rattle-stack/core/tree/v0.15.0/linear) | Compute vector products, squared lengths and unit directions | math |
 | [math](https://github.com/rattle-stack/core/tree/v0.15.0/math) | Compute reciprocal square roots with explicit floating-point rules | — |
 | [matrix](https://github.com/rattle-stack/core/tree/v0.15.0/matrix) | Apply and compose 2 by 2 transforms, transpose matrices and find determinants | linear, math |
 | [merkle](https://github.com/rattle-stack/core/tree/v0.15.0/merkle) | Check that an entry is in a public log, and that the log only grew | sha256, tagcmp |
 | [minisig](https://github.com/rattle-stack/core/tree/v0.15.0/minisig) | Check minisign signatures and sign files | base64, ed25519, sha512 |
 | [mldsa](https://github.com/rattle-stack/core/tree/v0.15.0/mldsa) | Check post-quantum signatures with ML-DSA | sha3 |
+| [mlkem](https://github.com/rattle-stack/core/tree/v0.15.0/mlkem) | Agree on a shared key with ML-KEM-768 | sha3, tagcmp |
 | [numbers](https://github.com/rattle-stack/core/tree/v0.15.0/numbers) | Compute gcd and lcm, and import lemmas about them | — |
 | [otp](https://github.com/rattle-stack/core/tree/v0.15.0/otp) | Make and check the login codes of authenticator apps | hmac, sha256, tagcmp |
 | [p256](https://github.com/rattle-stack/core/tree/v0.15.0/p256) | Check ECDSA P-256 signatures | numbers, sha256 |
@@ -227,6 +228,7 @@ Repeat `--with` at creation time to include multiple examples. For instance,
 | [text](https://github.com/rattle-stack/core/tree/v0.15.0/text) | Search bounded fields, match a prefix or decode one UTF-8 scalar | — |
 | [varint](https://github.com/rattle-stack/core/tree/v0.15.0/varint) | Read and write LEB128 variable-length integers | — |
 | [x25519](https://github.com/rattle-stack/core/tree/v0.15.0/x25519) | Agree on a shared secret with X25519 | — |
+| [xwing](https://github.com/rattle-stack/core/tree/v0.15.0/xwing) | Agree on a shared secret with X25519 and ML-KEM-768 together | mlkem, sha3, tagcmp, x25519 |
 
 The cryptography libraries have not been audited. Read each one's README before you use it.
 

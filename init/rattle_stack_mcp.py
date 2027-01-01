@@ -80,15 +80,16 @@ _CORE_TAGS = {
     "hpke": "cryptography hpke encryption public-key encrypt decrypt rfc9180 x25519",
     "inverse": "modular-inverse arithmetic number-theory",
     "json": "parsing json text parser config rfc8259",
-    "jwk": "cryptography jwk jwks key-set public-key ed25519 jwt login rfc7517",
-    "jws": "cryptography token jws jwt signature sign verify hs256 eddsa",
-    "jwt": "cryptography token jwt login session claims verify authentication",
+    "jwk": "cryptography jwk jwks key-set public-key ed25519 p256 es256 jwt login rfc7517",
+    "jws": "cryptography token jws jwt signature sign verify hs256 eddsa es256",
+    "jwt": "cryptography token jwt login session claims verify authentication hs256 eddsa es256",
     "linear": "geometry vectors math graphics",
     "math": "numerics floats inverse-sqrt math",
     "matrix": "graphics vectors math transforms matrix",
     "merkle": "cryptography merkle transparency log inclusion consistency certificate-transparency",
     "minisig": "cryptography signature minisign verify sign signing download release authenticity",
     "mldsa": "cryptography signature verify post-quantum ml-dsa dilithium fips204",
+    "mlkem": "cryptography kem key-exchange post-quantum ml-kem kyber fips203 encapsulation",
     "numbers": "gcd lcm number-theory arithmetic",
     "otp": "cryptography totp hotp login code 2fa authenticator one-time",
     "p256": "cryptography signature verify ecdsa es256 secp256r1 nist-p256",
@@ -110,6 +111,7 @@ _CORE_TAGS = {
     "text": "parsing delimiter bytes prefix search utf8 unicode",
     "varint": "encoding leb128 varint integers protobuf wasm",
     "x25519": "cryptography key-exchange diffie-hellman curve25519",
+    "xwing": "cryptography kem key-exchange post-quantum hybrid x-wing x25519 ml-kem encapsulation",
 }
 
 

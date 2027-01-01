@@ -489,11 +489,12 @@ pub fn number_field(text: &[u8], name: &[u8]) -> Option<u64>
         ghosts=("use Rattle.stack_json.specs as json_spec",),
     ),
     "jwk": Library(
-        "Find an Ed25519 public key in a JSON Web Key Set",
+        "Find an Ed25519 or P-256 public key in a JSON Web Key Set",
         "use stack_jwk::find_ed25519;",
         """/// The public key with this key id in the key set that a login server publishes. Keys of other types are
 /// passed over. None if no Ed25519 key has the key id, if two have it, or if the one is not fit for checking
-/// signatures. Get the set over HTTPS, from an address in your own configuration.
+/// signatures. For tokens with ES256, `find_p256` in `stack_jwk` finds a P-256 key in the same way.
+/// Get the set over HTTPS, from an address in your own configuration.
 #[total]
 pub fn server_key(key_set: &[u8], key_id: &[u8]) -> Option<[u8; 32]>
     ensures found { (key : List ℕ) → result ≡ Some key → jwk_spec.KeyFor key_set.now key_id.now key }
@@ -504,7 +505,7 @@ pub fn server_key(key_set: &[u8], key_id: &[u8]) -> Option<[u8; 32]>
         Err(_) => None,
     }
 }""",
-        ("json", "jws", "jwt", "sha256"),
+        ("json", "jws", "jwt", "p256", "sha256"),
         ghosts=("use Rattle.stack_jwk.specs as jwk_spec",),
     ),
     "jws": Library(
@@ -529,7 +530,7 @@ pub fn token_payload(key: &[u8], token: &[u8], payload: &mut [u8]) -> Option<usi
 {
     verify_token(key, &HS256_JWT, token, payload)
 }""",
-        ("ed25519", "hmac", "sha256"),
+        ("ed25519", "hmac", "p256", "sha256"),
         ghosts=("from native.List use take", "from text.TextBytes use bytes",
                 "use Rattle.stack_jws.specs as jws_spec"),
     ),
@@ -657,6 +658,50 @@ pub fn mldsa_signed(key: &[u8; 1312], message: &[u8], signature: &[u8; 2420]) ->
 }""",
         ("sha3",),
         ghosts=("use Rattle.stack_mldsa.specs as mldsa_spec",),
+    ),
+    "mlkem": Library(
+        "Agree on a shared key with ML-KEM-768",
+        "use stack_mlkem::{decapsulate as open_mlkem, encapsulate as make_mlkem, keygen as mlkem_keygen};",
+        """/// ML-KEM-768 of FIPS 203, in three steps. Use it together with X25519 and not alone: `stack_xwing` does that.
+/// First, one side makes a key pair, publishes `public` and keeps `secret`. `d` and `z` must be fresh random bytes
+/// from a generator that is approved for keys. Whoever knows them knows the key. If the answer is false, which is
+/// very rare, try again with new ones.
+#[total]
+pub fn mlkem_key_pair(d: &[u8; 32], z: &[u8; 32], public: &mut [u8; 1184], secret: &mut [u8; 2400]) -> bool
+    ensures made { result ≡ true → mlkem_spec.KeyGen_internal 1008 d.now z.now ≡ some (public.new, secret.new) }
+    ensures kept { result ≡ false → public.new ≡ public.old × secret.new ≡ secret.old }
+{
+    mlkem_keygen(d, z, public, secret)
+}
+
+/// Then the other side makes a shared key and sends `ciphertext`. `random` must be fresh for each call, from such
+/// a generator, and secret. None means that the public key cannot be used.
+#[total]
+pub fn mlkem_send(public: &[u8; 1184], random: &[u8; 32], ciphertext: &mut [u8; 1088]) -> Option<[u8; 32]>
+    ensures shared {
+        (key : List ℕ) → result ≡ Some key
+            → mlkem_spec.EncapsulationKeyCheck public.now
+                × mlkem_spec.Encaps_internal 1008 public.now random.now ≡ some (key, ciphertext.new)
+    }
+    ensures kept { result ≡ None → ciphertext.new ≡ ciphertext.old }
+{
+    make_mlkem(public, random, ciphertext)
+}
+
+/// Last, the first side finds the same key. A changed ciphertext gives another key, and nothing here reports it.
+/// The two sides notice when the first message under the key does not open.
+#[total]
+pub fn mlkem_receive(secret: &[u8; 2400], ciphertext: &[u8; 1088]) -> Option<[u8; 32]>
+    ensures shared {
+        (key : List ℕ) → result ≡ Some key
+            → mlkem_spec.DecapsulationKeyCheck secret.now
+                × mlkem_spec.Decaps_internal 1008 secret.now ciphertext.now ≡ some key
+    }
+{
+    open_mlkem(secret, ciphertext)
+}""",
+        ("sha3", "tagcmp"),
+        ghosts=("from std.Option use some", "use Rattle.stack_mlkem.specs as mlkem_spec"),
     ),
     "numbers": Library(
         "Compute gcd and lcm, and import lemmas about them",
@@ -975,6 +1020,52 @@ pub fn public_key(secret: &[u8; 32]) -> [u8; 32]
     x25519_base(secret)
 }""",
         ghosts=("use Rattle.stack_x25519.specs as x25519_spec",),
+    ),
+    "xwing": Library(
+        "Agree on a shared secret with X25519 and ML-KEM-768 together",
+        "use stack_xwing::{decapsulate as open_xwing, encapsulate as make_xwing, generate_key_pair};",
+        """/// X-Wing, in three steps. It follows version 11 of an Internet-Draft, draft-connolly-cfrg-xwing-kem, which may
+/// still change. A later version can give other keys and secrets.
+/// First, one side makes a public key from `seed` and keeps the seed, which is its secret key. The seed must be
+/// fresh random bytes from a generator that is approved for keys. If the answer is None, which is very rare, try
+/// again with a new one.
+#[total]
+pub fn xwing_public_key(seed: &[u8; 32]) -> Option<[u8; 1216]>
+    ensures made {
+        (public : List ℕ) → result ≡ Some public
+            → xwing_spec.GenerateKeyPairDerand 1008 seed.now ≡ some (seed.now, public)
+    }
+{
+    generate_key_pair(seed)
+}
+
+/// Then the other side makes a shared secret and sends `ciphertext`. `random` must be fresh for each call, from
+/// such a generator, and secret. None means that the public key cannot be used. Nothing here says whose key it is.
+#[total]
+pub fn xwing_send(public: &[u8; 1216], random: &[u8; 64], ciphertext: &mut [u8; 1120]) -> Option<[u8; 32]>
+    ensures shared {
+        (secret : List ℕ) → result ≡ Some secret
+            → xwing_spec.KeyCheck public.now
+                × xwing_spec.EncapsulateDerand 1008 public.now random.now ≡ some (secret, ciphertext.new)
+    }
+    ensures kept { result ≡ None → ciphertext.new ≡ ciphertext.old }
+{
+    make_xwing(public, random, ciphertext)
+}
+
+/// Last, the first side finds the same secret. A changed ciphertext gives another secret, and nothing here
+/// reports it. The two sides notice when the first message under the secret does not open.
+#[total]
+pub fn xwing_receive(seed: &[u8; 32], ciphertext: &[u8; 1120]) -> Option<[u8; 32]>
+    ensures shared {
+        (secret : List ℕ) → result ≡ Some secret
+            → xwing_spec.Decapsulate 1008 ciphertext.now seed.now ≡ some secret
+    }
+{
+    open_xwing(seed, ciphertext)
+}""",
+        ("mlkem", "sha3", "x25519"),
+        ghosts=("from std.Option use some", "use Rattle.stack_xwing.specs as xwing_spec"),
     ),
 }
 

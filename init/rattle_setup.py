@@ -289,6 +289,25 @@ EXAMPLES = {
         \xc8\xfa\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x12\x1f2>";
     let quantum_signed = mldsa_signed(quantum_key, b"Hello world", quantum_signature);
     if !quantum_signed || mldsa_signed(quantum_key, b"Hello word", quantum_signature)"""),
+    "mlkem": (("mlkem_key_pair", "mlkem_send", "mlkem_receive"), """// Fixed bytes, only for this example. A real program must bring fresh random bytes from a generator that is
+    // approved for keys.
+    let mut kem_public = [0u8; 1184];
+    let mut kem_secret = [0u8; 2400];
+    let kem_made = mlkem_key_pair(&[1u8; 32], &[2u8; 32], &mut kem_public, &mut kem_secret);
+    let mut kem_wire = [0u8; 1088];
+    let kem_sent = mlkem_send(&kem_public, &[3u8; 32], &mut kem_wire);
+    let kem_got = mlkem_receive(&kem_secret, &kem_wire);
+    let kem_agreed = match (kem_sent, kem_got) {
+        (Some(one), Some(other)) => one == other && one[0] == 0xf3 && one[31] == 0xba,
+        _ => false,
+    };
+    // A changed ciphertext gives another key, and no error.
+    kem_wire[0] ^= 1;
+    let kem_differs = match (kem_sent, mlkem_receive(&kem_secret, &kem_wire)) {
+        (Some(one), Some(other)) => one != other,
+        _ => false,
+    };
+    if !kem_made || !kem_agreed || !kem_differs"""),
     "numbers": ("largest_tile", "if largest_tile(12, 18) != 6 || largest_tile(0, 7) != 7"),
     "otp": ("login_step", """// The key and the first time of RFC 6238, appendix B.
     let login_key = b"12345678901234567890";
@@ -413,7 +432,34 @@ EXAMPLES = {
     "varint": ("reserve_for", "if reserve_for(127) != 1 || reserve_for(128) != 2 || reserve_for(u32::MAX) != 5"),
     "x25519": ("public_key", """let sent = public_key(&[5u8; 32]);
     if sent[0] != 0x50 || sent[31] != 0x5d"""),
+    "xwing": (("xwing_public_key", "xwing_send", "xwing_receive"), """// Fixed bytes, only for this example. A real program must bring fresh random bytes from a generator that is
+    // approved for keys.
+    let wing_seed = [4u8; 32];
+    let wing_public = match xwing_public_key(&wing_seed) {
+        Some(public) => public,
+        None => [0u8; 1216],
+    };
+    let mut wing_wire = [0u8; 1120];
+    let wing_sent = xwing_send(&wing_public, &[5u8; 64], &mut wing_wire);
+    let wing_got = xwing_receive(&wing_seed, &wing_wire);
+    let wing_agreed = match (wing_sent, wing_got) {
+        (Some(one), Some(other)) => one == other && one[0] == 0x76 && one[31] == 0x0a,
+        _ => false,
+    };
+    // A changed ciphertext gives another secret, and no error.
+    wing_wire[0] ^= 1;
+    let wing_differs = match (wing_sent, xwing_receive(&wing_seed, &wing_wire)) {
+        (Some(one), Some(other)) => one != other,
+        _ => false,
+    };
+    if !wing_agreed || !wing_differs"""),
 }
+
+
+def _symbols(key):
+    """The starter functions that an example calls: one name, or a tuple of them."""
+    names = EXAMPLES[key][0]
+    return (names,) if isinstance(names, str) else names
 
 
 def register(sub):
@@ -459,7 +505,7 @@ fn main() -> u8 {{
     0
 }}
 """
-    imports = "\n".join(f"use {name}::{EXAMPLES[key][0]};" for key in libraries)
+    imports = "\n".join(f"use {name}::{symbol};" for key in libraries for symbol in _symbols(key))
     checks = "\n\n".join(
         f"    // {key}\n    {EXAMPLES[key][1]} {{ return {number}; }}"
         for number, key in enumerate(libraries, 1)
@@ -530,7 +576,7 @@ jobs:
 
 
 def _instructions(libraries, examples, workflow, run):
-    samples = ", ".join(f"`{EXAMPLES[key][0]}`" for key in examples) or "`identity`"
+    samples = ", ".join(f"`{symbol}`" for key in examples for symbol in _symbols(key)) or "`identity`"
     unchecked = sorted(set(libraries) - set(examples))
     note = ""
     if unchecked:

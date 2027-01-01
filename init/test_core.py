@@ -24,14 +24,15 @@ EXPECTED_USES = {
     "checkpoint": ["base64", "ed25519", "hex", "merkle", "sha256"], "checksum": [], "crc": [],
     "ed25519": ["sha512"], "frames": ["binary"], "hex": [], "hkdf": ["hmac", "sha256"], "hmac": ["sha256", "tagcmp"],
     "hpke": ["aead", "chacha20", "hkdf", "hmac", "poly1305", "sha256", "x25519"],
-    "inverse": ["numbers"], "json": [], "jwk": ["json", "jws", "jwt", "sha256"],
-    "jws": ["ed25519", "hmac", "sha256"], "jwt": ["hmac", "json", "jws"],
+    "inverse": ["numbers"], "json": [], "jwk": ["json", "jws", "jwt", "p256", "sha256"],
+    "jws": ["ed25519", "hmac", "p256", "sha256"], "jwt": ["hmac", "json", "jws"],
     "linear": ["math"], "math": [], "matrix": ["linear"],
-    "merkle": ["sha256", "tagcmp"], "minisig": ["base64", "ed25519"], "mldsa": ["sha3"], "numbers": [], "otp": ["hmac", "sha256"],
+    "merkle": ["sha256", "tagcmp"], "minisig": ["base64", "ed25519"], "mldsa": ["sha3"],
+    "mlkem": ["sha3", "tagcmp"], "numbers": [], "otp": ["hmac", "sha256"],
     "p256": ["numbers", "sha256"], "passkey": ["ed25519", "json", "jws", "jwt", "p256", "sha256"],
     "phc": ["argon2", "blake2b", "tagcmp"], "poly1305": [], "queue": [], "rle": [], "scrypt": ["hmac", "sha256"], "sha256": [], "sha3": [], "sha512": [], "shamir": [], "siphash": [], "slip": [], "spans": [],
     "sshsig": ["base64", "ed25519", "sha256", "sha512"],
-    "tagcmp": [], "text": [], "varint": [], "x25519": [],
+    "tagcmp": [], "text": [], "varint": [], "x25519": [], "xwing": ["mlkem", "sha3", "x25519"],
 }
 
 
