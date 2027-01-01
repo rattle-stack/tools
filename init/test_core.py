@@ -18,12 +18,17 @@ import rattle_init as init
 EXPECTED_USES = {
     "aead": ["chacha20", "poly1305", "tagcmp"],
     "age": ["aead", "base64", "hkdf", "hmac", "x25519"],
-    "agepass": ["aead", "age", "base64", "chacha20", "hkdf", "hmac", "poly1305", "scrypt", "sha256"], "ascii": [], "base64": [], "binary": ["bytes"],
-    "bits": [], "blake2b": [], "blake2s": [], "bytes": [], "calendar": [], "chacha20": [], "checksum": [], "crc": [],
+    "agepass": ["aead", "age", "base64", "chacha20", "hkdf", "hmac", "poly1305", "scrypt", "sha256"], "argon2": ["blake2b"],
+    "ascii": [], "base32": [], "base64": [], "binary": ["bytes"],
+    "bits": [], "blake2b": [], "blake2s": [], "bytes": [], "calendar": [], "chacha20": [],
+    "checkpoint": ["base64", "ed25519", "hex", "merkle", "sha256"], "checksum": [], "crc": [],
     "ed25519": ["sha512"], "frames": ["binary"], "hex": [], "hkdf": ["hmac", "sha256"], "hmac": ["sha256", "tagcmp"],
-    "inverse": ["numbers"], "linear": ["math"], "math": [], "matrix": ["linear"],
+    "hpke": ["aead", "chacha20", "hkdf", "hmac", "poly1305", "sha256", "x25519"],
+    "inverse": ["numbers"], "json": [], "jws": ["ed25519", "hmac", "sha256"], "jwt": ["hmac", "json", "jws"],
+    "linear": ["math"], "math": [], "matrix": ["linear"],
     "merkle": ["sha256", "tagcmp"], "minisig": ["base64", "ed25519"], "numbers": [], "otp": ["hmac", "sha256"],
-    "poly1305": [], "queue": [], "rle": [], "scrypt": ["hmac", "sha256"], "sha256": [], "sha3": [], "sha512": [], "shamir": [], "siphash": [], "slip": [], "spans": [],
+    "phc": ["argon2", "blake2b", "tagcmp"], "poly1305": [], "queue": [], "rle": [], "scrypt": ["hmac", "sha256"], "sha256": [], "sha3": [], "sha512": [], "shamir": [], "siphash": [], "slip": [], "spans": [],
+    "sshsig": ["base64", "ed25519", "sha256", "sha512"],
     "tagcmp": [], "text": [], "varint": [], "x25519": [],
 }
 

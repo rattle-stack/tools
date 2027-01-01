@@ -175,7 +175,9 @@ Repeat `--with` at creation time to include multiple examples. For instance,
 | [aead](https://github.com/rattle-stack/core/tree/v0.12.0/aead) | Encrypt and authenticate with ChaCha20-Poly1305 | chacha20, poly1305, tagcmp |
 | [age](https://github.com/rattle-stack/core/tree/v0.12.0/age) | Open and write age files | aead, base64, chacha20, hkdf, hmac, poly1305, sha256, tagcmp, x25519 |
 | [agepass](https://github.com/rattle-stack/core/tree/v0.12.0/agepass) | Lock and open age files with a passphrase | aead, age, base64, chacha20, hkdf, hmac, poly1305, scrypt, sha256, tagcmp, x25519 |
+| [argon2](https://github.com/rattle-stack/core/tree/v0.12.0/argon2) | Turn a password into a key with Argon2id | blake2b |
 | [ascii](https://github.com/rattle-stack/core/tree/v0.12.0/ascii) | Parse decimal and hexadecimal digits with checked decimal accumulation | — |
+| [base32](https://github.com/rattle-stack/core/tree/v0.12.0/base32) | Encode and decode Base32, also as a person types it | — |
 | [base64](https://github.com/rattle-stack/core/tree/v0.12.0/base64) | Encode and decode Base64 with a proved round trip | — |
 | [binary](https://github.com/rattle-stack/core/tree/v0.12.0/binary) | Read checked 16-bit and 32-bit words in both byte orders | bytes |
 | [bits](https://github.com/rattle-stack/core/tree/v0.12.0/bits) | Align addresses and read or write packed bit fields | — |
@@ -184,6 +186,7 @@ Repeat `--with` at creation time to include multiple examples. For instance,
 | [bytes](https://github.com/rattle-stack/core/tree/v0.12.0/bytes) | Encode and decode unsigned words in wire order | — |
 | [calendar](https://github.com/rattle-stack/core/tree/v0.12.0/calendar) | Check leap years, month lengths and dates, and count days | — |
 | [chacha20](https://github.com/rattle-stack/core/tree/v0.12.0/chacha20) | Encrypt with the ChaCha20 stream cipher, without authentication | — |
+| [checkpoint](https://github.com/rattle-stack/core/tree/v0.12.0/checkpoint) | Check that an entry is in a log with a signed checkpoint | base64, ed25519, hex, merkle, sha256, sha512, tagcmp |
 | [checksum](https://github.com/rattle-stack/core/tree/v0.12.0/checksum) | Compute Adler-32, Fletcher-16 and the Internet checksum | — |
 | [crc](https://github.com/rattle-stack/core/tree/v0.12.0/crc) | Compute CRC-32 and CRC-16/CCITT-FALSE, whole or in pieces | — |
 | [ed25519](https://github.com/rattle-stack/core/tree/v0.12.0/ed25519) | Sign messages and check signatures with Ed25519 | sha512 |
@@ -191,7 +194,11 @@ Repeat `--with` at creation time to include multiple examples. For instance,
 | [hex](https://github.com/rattle-stack/core/tree/v0.12.0/hex) | Encode and decode hexadecimal with a proved round trip | — |
 | [hkdf](https://github.com/rattle-stack/core/tree/v0.12.0/hkdf) | Derive keys with HKDF-SHA-256 | hmac, sha256, tagcmp |
 | [hmac](https://github.com/rattle-stack/core/tree/v0.12.0/hmac) | Make and check HMAC-SHA-256 tags | sha256, tagcmp |
+| [hpke](https://github.com/rattle-stack/core/tree/v0.12.0/hpke) | Encrypt to a public key with HPKE | aead, chacha20, hkdf, hmac, poly1305, sha256, tagcmp, x25519 |
 | [inverse](https://github.com/rattle-stack/core/tree/v0.12.0/inverse) | Find a modular inverse, or learn that there is none | numbers |
+| [json](https://github.com/rattle-stack/core/tree/v0.12.0/json) | Read JSON strictly, without copying it | — |
+| [jws](https://github.com/rattle-stack/core/tree/v0.12.0/jws) | Make and check signed tokens in the compact form of JWS | ed25519, hmac, sha256, sha512, tagcmp |
+| [jwt](https://github.com/rattle-stack/core/tree/v0.12.0/jwt) | Check JSON Web Tokens: signature, header, dates, issuer and audience | ed25519, hmac, json, jws, sha256, sha512, tagcmp |
 | [linear](https://github.com/rattle-stack/core/tree/v0.12.0/linear) | Compute vector products, squared lengths and unit directions | math |
 | [math](https://github.com/rattle-stack/core/tree/v0.12.0/math) | Compute reciprocal square roots with explicit floating-point rules | — |
 | [matrix](https://github.com/rattle-stack/core/tree/v0.12.0/matrix) | Apply and compose 2 by 2 transforms, transpose matrices and find determinants | linear, math |
@@ -199,6 +206,7 @@ Repeat `--with` at creation time to include multiple examples. For instance,
 | [minisig](https://github.com/rattle-stack/core/tree/v0.12.0/minisig) | Check minisign signatures and sign files | base64, ed25519, sha512 |
 | [numbers](https://github.com/rattle-stack/core/tree/v0.12.0/numbers) | Compute gcd and lcm, and import lemmas about them | — |
 | [otp](https://github.com/rattle-stack/core/tree/v0.12.0/otp) | Make and check the login codes of authenticator apps | hmac, sha256, tagcmp |
+| [phc](https://github.com/rattle-stack/core/tree/v0.12.0/phc) | Make and check the Argon2id strings of stored passwords | argon2, blake2b, tagcmp |
 | [poly1305](https://github.com/rattle-stack/core/tree/v0.12.0/poly1305) | Compute a Poly1305 tag under a one-time key | — |
 | [queue](https://github.com/rattle-stack/core/tree/v0.12.0/queue) | Push, pop and inspect bytes in a caller-owned circular queue | — |
 | [rle](https://github.com/rattle-stack/core/tree/v0.12.0/rle) | Compress and expand byte runs one byte at a time | — |
@@ -210,6 +218,7 @@ Repeat `--with` at creation time to include multiple examples. For instance,
 | [siphash](https://github.com/rattle-stack/core/tree/v0.12.0/siphash) | Hash short keys with SipHash under a secret | — |
 | [slip](https://github.com/rattle-stack/core/tree/v0.12.0/slip) | Frame serial messages with SLIP and read them back | — |
 | [spans](https://github.com/rattle-stack/core/tree/v0.12.0/spans) | Consume an exact length or preserve the cursor on short input | — |
+| [sshsig](https://github.com/rattle-stack/core/tree/v0.12.0/sshsig) | Check and make SSH signatures, as git uses them | base64, ed25519, sha256, sha512 |
 | [tagcmp](https://github.com/rattle-stack/core/tree/v0.12.0/tagcmp) | Compare tags without an early exit | — |
 | [text](https://github.com/rattle-stack/core/tree/v0.12.0/text) | Search bounded fields, match a prefix or decode one UTF-8 scalar | — |
 | [varint](https://github.com/rattle-stack/core/tree/v0.12.0/varint) | Read and write LEB128 variable-length integers | — |

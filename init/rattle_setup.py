@@ -45,9 +45,17 @@ EXAMPLES = {
     let locked_size = lock_key(b"pw", &[7u8; 16], &[9u8; 16], 1, &mut lock_memory, &mut locked);
     let no_cost = lock_key(b"pw", &[7u8; 16], &[9u8; 16], 0, &mut lock_memory, &mut locked);
     if locked_size != 149 || no_cost != 0 || locked[58] != 87 || locked[147] != 99"""),
+    "argon2": ("trial_key", """let mut trial_memory = [0u64; 1024];
+    let mut stretched = [0u8; 32];
+    let stretched_ok = trial_key(b"pw", &[9u8; 16], &mut trial_memory, &mut stretched);
+    if !stretched_ok || stretched[0] != 0x8b || stretched[31] != 0xd4"""),
     "ascii": ("extend_length", """let (maximum, accepted) = extend_length(429496729, b'5');
     let (prefix, overflow_accepted) = extend_length(429496729, b'6');
     if !accepted || maximum != u32::MAX || overflow_accepted || prefix != 429496729"""),
+    "base32": ("typed_secret", """let mut typed = [0u8; 6];
+    let (typed_size, typed_ok) = typed_secret(b"mzxw 6ytb-oi", &mut typed);
+    let (_, typo) = typed_secret(b"mzxw 6ytb-01", &mut typed);
+    if !typed_ok || typed_size != 6 || typo || typed[0] != b'f' || typed[5] != b'r'"""),
     "base64": ("first_character", "if first_character(b'M') != b'T' || first_character(0) != b'A'"),
     "binary": ("packet_length", """let (next, length, ready) = packet_length(&[0x12u8, 0x34]);
     let (retry, partial, complete) = packet_length(&[0x12u8]);
@@ -66,6 +74,15 @@ EXAMPLES = {
     let cipher_byte = text[0];
     let shown = crypt(&[0u8; 32], &[0u8; 12], &mut text);
     if !hidden || !shown || cipher_byte != 0xf7 || text[0] != b'h' || text[1] != b'i'"""),
+    "checkpoint": ("entry_published", """// A log with the entries "a" and "b", signed with a public test key.
+    let log_key = b"log.example/test+d4c70fc4+AeSrYN8GZ8RbrotaPAkFIuE4yhO6Ihhc+G2Gxy+T17ZQ";
+    let log_note = b"log.example/one\\n2\\nsTeYX/SE+2ANuTEHx3sDZcgNePW0Kd7Q/Zc2HQd5mes=\\n\\n\\xe2\\x80\\x94 log.example/test 1McPxEX5omqZbAs1D55vJGxPDKVa95iRNlozakgjqud6j8GTWulk5rFlcMapIaeQ6o7dlTJ8jDkttQfyGXI8Ax3FGAs=\\n";
+    let note_path = [
+        0x57u8, 0xeb, 0x35, 0x61, 0x5d, 0x47, 0xf3, 0x4e, 0xc7, 0x14, 0xca, 0xcd, 0xf5, 0xfd, 0x74, 0x60,
+        0x8a, 0x5e, 0x8e, 0x10, 0x27, 0x24, 0xe8, 0x0b, 0x24, 0xb2, 0x87, 0xc0, 0xc2, 0x7b, 0x6a, 0x31,
+    ];
+    let published = entry_published(log_key, b"log.example/one", log_note, b"a", 0, &note_path);
+    if !published || entry_published(log_key, b"log.example/one", log_note, b"b", 0, &note_path)"""),
     "checksum": ("trailer_matches", """let zlib_body = [b'a', b'b', b'c'];
     if !trailer_matches(&zlib_body, 0x024d0127) || trailer_matches(&zlib_body, 0x024d0126)"""),
     "crc": ("record_intact", """let digits = [b'1', b'2', b'3', b'4', b'5', b'6', b'7', b'8', b'9'];
@@ -84,9 +101,53 @@ EXAMPLES = {
     "hmac": ("request_signed", """let request = [b'a', b'b', b'c'];
     let request_tag = [0xfdu8, 0x7a, 0xdb, 0x15, 0x2c, 0x05, 0xef, 0x80, 0xdc, 0xcf, 0x50, 0xa1, 0xfa, 0x4c, 0x05, 0xd5, 0xa3, 0xec, 0x6d, 0xa9, 0x55, 0x75, 0xfc, 0x31, 0x2a, 0xe7, 0xc5, 0xd0, 0x91, 0x83, 0x63, 0x51];
     if !request_signed(&[0u8; 32], &request, &request_tag) || request_signed(&[1u8; 32], &request, &request_tag)"""),
+    "hpke": ("open_message", """let sender_share = [
+        0x50u8, 0xa6, 0x14, 0x09, 0xb1, 0xdd, 0xd0, 0x32, 0x5e, 0x9b, 0x16, 0xb7, 0x00, 0xe7, 0x19, 0xe9,
+        0x77, 0x2c, 0x07, 0x00, 0x0b, 0x1b, 0xd7, 0x78, 0x6e, 0x90, 0x7c, 0x65, 0x3d, 0x20, 0x49, 0x5d,
+    ];
+    let seal_tag = [
+        0xfcu8, 0x5b, 0x50, 0x8f, 0xec, 0xae, 0xe3, 0x45, 0xcd, 0x0e, 0xdb, 0xf1, 0x46, 0xc4, 0x79, 0x81,
+    ];
+    let mut letter = [0x87u8, 0xa3];
+    let wrong_header = open_message(&sender_share, &[7u8; 32], b"my app v1", &[2u8], &mut letter, &seal_tag);
+    let still_sealed = letter[0];
+    let letter_ok = open_message(&sender_share, &[7u8; 32], b"my app v1", &[1u8], &mut letter, &seal_tag);
+    if wrong_header || still_sealed != 0x87 || !letter_ok || letter[0] != b'h' || letter[1] != b'i'"""),
     "inverse": ("undo_multiplier", """let (undo, exists) = undo_multiplier(3, 11);
     let (_, none) = undo_multiplier(2, 4);
     if !exists || undo != 4 || none"""),
+    "json": ("number_field", """let listen_port = match number_field(b"{\\"host\\": \\"::1\\", \\"port\\": 8080}", b"port") {
+        Some(number) => number,
+        None => 0,
+    };
+    let twice = match number_field(b"{\\"port\\": 80, \\"p\\\\u006frt\\": 22}", b"port") {
+        Some(_) => true,
+        None => false,
+    };
+    if listen_port != 8080 || twice"""),
+    "jws": ("token_payload", """let signed_token = b"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.aGk.zOW9yHcjKfKfqigY8w_3FxHQBWemTL7X_eygaKihGzo";
+    let mut said = [0u8; 2];
+    let other_key = match token_payload(&[8u8; 32], signed_token, &mut said) {
+        Some(_) => true,
+        None => false,
+    };
+    let said_size = match token_payload(&[7u8; 32], signed_token, &mut said) {
+        Some(size) => size,
+        None => 0,
+    };
+    if other_key || said_size != 2 || said[0] != b'h' || said[1] != b'i'"""),
+    "jwt": ("live_token", """// The payload is {"iss":"login","aud":"api","exp":1000}.
+    let login_token = b"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJsb2dpbiIsImF1ZCI6ImFwaSIsImV4cCI6MTAwMH0.j6xSqcqMEQHjanki_AJJtC1tZmb-HmxkMUm9_AqEo_o";
+    let mut login_payload = [0u8; 38];
+    let login_size = match live_token(&[7u8; 32], login_token, b"login", b"api", 999, &mut login_payload) {
+        Some(claims) => claims.length,
+        None => 0,
+    };
+    let login_expired = match live_token(&[7u8; 32], login_token, b"login", b"api", 1000, &mut login_payload) {
+        Some(_) => false,
+        None => true,
+    };
+    if login_size != 38 || !login_expired"""),
     "linear": ("direction", """let (x, y) = direction(1.0f32, 0.0f32);
     if x.to_bits() != 0x3f800000 || y.to_bits() != 0"""),
     "math": ("inverse_length", "if inverse_length(4.0f32).to_bits() != 0x3f000000"),
@@ -126,6 +187,10 @@ EXAMPLES = {
         None => false,
     };
     if first_login != 1 || replayed"""),
+    "phc": ("password_matches", """let stored = b"$argon2id$v=19$m=8,t=1,p=1$CzBVep/E6Q4zWH2ix+wRNg$vxpqjPI3L2pEKIYB2SyrqJ65CG/87IQQmpOuvxKxFQc";
+    let mut login_memory = [0u64; 1024];
+    let right_password = password_matches(b"password", stored, &mut login_memory);
+    if !right_password || password_matches(b"passwore", stored, &mut login_memory)"""),
     "poly1305": ("one_time_tag", """let once = one_time_tag(&[3u8; 32], &[b'a', b'b', b'c']);
     if once[0] != 0x0f || once[15] != 0x77"""),
     "queue": ("take_oldest", """let ring = [b'B', b'A'];
@@ -161,6 +226,15 @@ EXAMPLES = {
     "spans": ("header", """let (end, taken) = header(2, 6);
     let (kept, missing) = header(2, 5);
     if end != 6 || taken != 4 || kept != 2 || missing != 0"""),
+    "sshsig": ("commit_signed", """// A commit that git signed with a throwaway key.
+    let committer = [
+        0x34u8, 0x79, 0x19, 0xb3, 0xd9, 0x31, 0x47, 0x4f, 0xbd, 0xe5, 0x02, 0x85, 0x04, 0x79, 0xed, 0xe6,
+        0xfa, 0x15, 0xc0, 0xf8, 0xa3, 0xfc, 0x75, 0xef, 0xbb, 0x1a, 0x33, 0x27, 0xaf, 0xc3, 0x4f, 0x08,
+    ];
+    let commit = b"tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904\\nauthor Some One <someone@example.com> 1700000000 +0000\\ncommitter Some One <someone@example.com> 1700000000 +0000\\n\\nA signed commit\\n";
+    let commit_signature = b"-----BEGIN SSH SIGNATURE-----\\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgNHkZs9kxR0+95QKFBHnt5voVwP\\nij/HXvuxozJ6/DTwgAAAADZ2l0AAAAAAAAAAZzaGE1MTIAAABTAAAAC3NzaC1lZDI1NTE5\\nAAAAQGuC3M7CS3DoQMFpOp8QvjO/t1cyift2SloAUnISwHexdREwaDH1N1l1lwcfHNd6iK\\nw7eVzyx2qsVpahj81R7wY=\\n-----END SSH SIGNATURE-----\\n";
+    let by_committer = commit_signed(&committer, commit, commit_signature);
+    if !by_committer || commit_signed(&committer, b"another commit", commit_signature)"""),
     "tagcmp": ("tag_accepted", "if !tag_accepted(&[7u8; 32], &[7u8; 32]) || tag_accepted(&[7u8; 32], &[8u8; 32])"),
     "text": ("first_comma", """let field = [b'a', b',', b'b', b','];
     let (comma, found) = first_comma(&field, 4);

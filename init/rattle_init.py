@@ -135,6 +135,23 @@ pub fn lock_key(
         ("aead", "age", "base64", "chacha20", "hkdf", "hmac", "poly1305", "scrypt", "sha256"),
         ghosts=("from Rattle.stack_agepass.specs.Defs use IsHeader as IsPassphraseHeader",),
     ),
+    "argon2": Library(
+        "Turn a password into a key with Argon2id",
+        "use stack_argon2::argon2id;",
+        """/// Derive a 32-byte key from a password. This is only for trying it out: 8 KiB and one pass are the
+/// smallest cost that Argon2id allows, and far too cheap for real passwords. RFC 9106 recommends four lanes,
+/// with 2 GiB and one pass, or with 64 MiB and three. False means that the password is too long.
+#[total]
+pub fn trial_key(password: &[u8], salt: &[u8; 16], memory: &mut [u64; 1024], key: &mut [u8; 32]) -> bool
+    ensures accepted { result ≡ true ↔ (length password.now ≤ 2 ^ 32 - 1) }
+    ensures value { result ≡ true → key.new ≡ argon2_spec.argon2id password.now salt.now [] [] 1 (length key.old) 8 1 }
+    ensures refused { result ≡ false → key.new ≡ key.old }
+{
+    argon2id(password, salt, &[], &[], 8, 1, 1, memory, key)
+}""",
+        ("blake2b",),
+        ghosts=("use Rattle.stack_argon2.specs as argon2_spec",),
+    ),
     "ascii": Library(
         "Parse decimal and hexadecimal digits with checked decimal accumulation",
         "use stack_ascii::push_decimal_u32;",
@@ -146,6 +163,29 @@ pub fn extend_length(prefix: u32, byte: u8) -> (u32, bool)
 {
     push_decimal_u32(prefix, byte)
 }""",
+    ),
+    "base32": Library(
+        "Encode and decode Base32, also as a person types it",
+        "use stack_base32::decode_lenient;",
+        """/// Read the secret that a person typed into an authenticator app. Spaces, hyphens and small letters are
+/// fine. It is true exactly if what remains is the Base32 text of some bytes that fit. An empty text gives
+/// no bytes, so check the count too.
+#[total]
+pub fn typed_secret(typed: &[u8], secret: &mut [u8]) -> (usize, bool)
+    ensures exact {
+        (result.1 ≡ true)
+            ↔ ((bytes : List ℕ) × base32_spec.Bytes bytes × (length bytes ≤ length secret.old)
+                × (base32_spec.normalise typed.now ≡ base32_spec.encode base32_spec.base32 bytes))
+    }
+    ensures value {
+        result.1 ≡ true
+            → take result.0 secret.new ≡ base32_spec.decode base32_spec.base32 (base32_spec.normalise typed.now)
+    }
+    ensures kept { result.1 ≡ false → result.0 ≡ 0 × secret.new ≡ secret.old }
+{
+    decode_lenient(typed, secret)
+}""",
+        ghosts=("from native.List use take", "use Rattle.stack_base32.specs as base32_spec"),
     ),
     "base64": Library(
         "Encode and decode Base64 with a proved round trip",
@@ -250,6 +290,47 @@ pub fn crypt(key: &[u8; 32], nonce: &[u8; 12], data: &mut [u8]) -> bool
 }""",
         ghosts=("use Rattle.stack_chacha20.specs as chacha20_spec",),
     ),
+    "checkpoint": Library(
+        "Check that an entry is in a log with a signed checkpoint",
+        "use stack_checkpoint::{Key as LogKey, parse_key as parse_log_key, verify_entry};",
+        """/// Is this entry number `index` of the log that this key signs for? If the answer is ever wrong, the
+/// contract gives two different strings with the same SHA-256.
+#[total]
+pub fn entry_published(
+    key_text: &[u8], origin: &[u8], note: &[u8], entry: &[u8], index: u64, path: &[u8],
+) -> bool
+    ensures sound {
+        result ≡ true
+            → (key : checkpoint_types.Key) × (head : checkpoint_types.Checkpoint)
+                × checkpoint_spec.IsKey key_text.now key
+                × checkpoint_spec.SignedCheckpoint key origin.now note.now head
+                × checkpoint_spec.EntryOf head index entry.now
+    }
+{
+    let Some(key) = parse_log_key(key_text) else { return false; };
+    entry_signed_by(&key, key_text, origin, note, entry, index, path)
+}
+
+/// The same with the key that was read from `key_text`. The `requires` tells the prover which key it is.
+#[total]
+fn entry_signed_by(
+    log_key: &LogKey<'_>, key_text: &[u8], origin: &[u8], note: &[u8], entry: &[u8], index: u64, path: &[u8],
+) -> bool
+    requires { checkpoint_spec.IsKey key_text.now log_key.now }
+    ensures sound {
+        result ≡ true
+            → (key : checkpoint_types.Key) × (head : checkpoint_types.Checkpoint)
+                × checkpoint_spec.IsKey key_text.now key
+                × checkpoint_spec.SignedCheckpoint key origin.now note.now head
+                × checkpoint_spec.EntryOf head index entry.now
+    }
+{
+    verify_entry(log_key, origin, note, entry, index, path)
+}""",
+        ("base64", "ed25519", "hex", "merkle", "sha256"),
+        ghosts=("use Rattle.stack_checkpoint.specs as checkpoint_spec",
+                "use Rattle.stack_checkpoint.types as checkpoint_types"),
+    ),
     "checksum": Library(
         "Compute Adler-32, Fletcher-16 and the Internet checksum",
         "use stack_checksum::adler32;",
@@ -346,6 +427,33 @@ pub fn request_signed(key: &[u8; 32], request: &[u8], tag: &[u8]) -> bool
         ("sha256", "tagcmp"),
         ghosts=("use Rattle.stack_hmac.specs as hmac_spec",),
     ),
+    "hpke": Library(
+        "Encrypt to a public key with HPKE",
+        "use stack_hpke::open_base;",
+        """/// Open a message that was sealed to your public key, in place. A refused message stays as it was.
+/// Anyone with the public key can send one, so a right message does not say who sent it.
+#[total]
+pub fn open_message(
+    enc: &[u8; 32], secret: &[u8; 32], info: &[u8], header: &[u8], body: &mut [u8], tag: &[u8; 16],
+) -> bool
+    ensures opened {
+        result ≡ true
+            → hpke_spec.ContextOpens (hpke_spec.SetupBaseR enc.now secret.now info.now) header.now
+                (body.old ++ tag.now) body.new
+    }
+    ensures accepts {
+        (text : List ℕ) → (hpke_spec.Refused secret.now enc.now → ⊥)
+            → hpke_spec.ContextOpens (hpke_spec.SetupBaseR enc.now secret.now info.now) header.now
+                (body.old ++ tag.now) text
+            → (result ≡ true) × (body.new ≡ text)
+    }
+    ensures kept { result ≡ false → body.new ≡ body.old }
+{
+    open_base(enc, secret, info, header, body, tag)
+}""",
+        ("aead", "chacha20", "hkdf", "hmac", "poly1305", "sha256", "x25519"),
+        ghosts=("use Rattle.stack_hpke.specs as hpke_spec",),
+    ),
     "inverse": Library(
         "Find a modular inverse, or learn that there is none",
         "use stack_inverse::mod_inverse_u32;",
@@ -359,6 +467,82 @@ pub fn undo_multiplier(a: u32, m: u32) -> (u32, bool)
 }""",
         ("numbers",),
         ghosts=("from native.Gcd use gcd",),
+    ),
+    "json": Library(
+        "Read JSON strictly, without copying it",
+        "use stack_json::{Lookup, parse};",
+        """/// The whole number that an object has under this name. None if the text is not JSON, or if the name is
+/// missing or occurs twice, or if its value is no whole number below 2^64.
+#[total]
+pub fn number_field(text: &[u8], name: &[u8]) -> Option<u64>
+    ensures found {
+        (number : ℕ) → result ≡ Some number
+            → (object value : List ℕ) × (members : List (List ℕ))
+                × json_spec.JsonOf 128 object text.now × json_spec.ObjectText 127 members object
+                × json_spec.Picks name.now members [ value ] × json_spec.IsNatural value number
+    }
+{
+    let Some(object) = parse(text) else { return None; };
+    let Lookup::One(value) = object.get(name) else { return None; };
+    value.as_u64()
+}""",
+        ghosts=("use Rattle.stack_json.specs as json_spec",),
+    ),
+    "jws": Library(
+        "Make and check signed tokens in the compact form of JWS",
+        "use stack_jws::{HS256_JWT, verify_hs256 as verify_token};",
+        """/// Check a token with the header {"alg":"HS256","typ":"JWT"}, and write its payload at the start of
+/// `payload`. The function picks the algorithm, never the token. Nothing here reads the payload, so check
+/// its expiry and its audience yourself, or use `stack_jwt`.
+#[total]
+pub fn token_payload(key: &[u8], token: &[u8], payload: &mut [u8]) -> Option<usize>
+    ensures signed {
+        (size : ℕ) → result ≡ Some size
+            → (size ≤ length payload.old)
+                × jws_spec.HS256 key.now (bytes "{\\"alg\\":\\"HS256\\",\\"typ\\":\\"JWT\\"}") (take size payload.new) token.now
+    }
+    ensures complete {
+        (said : List ℕ) → jws_spec.HS256 key.now (bytes "{\\"alg\\":\\"HS256\\",\\"typ\\":\\"JWT\\"}") said token.now
+            → length said ≤ length payload.old
+            → (result ≡ Some (length said)) × (take (length said) payload.new ≡ said)
+    }
+    ensures refused { result ≡ None → payload.new ≡ payload.old }
+{
+    verify_token(key, &HS256_JWT, token, payload)
+}""",
+        ("ed25519", "hmac", "sha256"),
+        ghosts=("from native.List use take", "from text.TextBytes use bytes",
+                "use Rattle.stack_jws.specs as jws_spec"),
+    ),
+    "jwt": Library(
+        "Check JSON Web Tokens: signature, header, dates, issuer and audience",
+        "use stack_jwt::{Claims, Policy, verify_hs256 as verify_jwt};",
+        """/// Check a token from this issuer for this audience. `now` is the time in seconds since 1970. What comes
+/// back is signed with the key and has not expired. Its payload is the first `length` bytes of `payload`.
+#[total]
+pub fn live_token(
+    key: &[u8], token: &[u8], issuer: &[u8], audience: &[u8], now: u64, payload: &mut [u8],
+) -> Option<Claims>
+    ensures accepted {
+        (claims : jwt_types.Claims) → result ≡ Some claims
+            → (policy : jwt_types.Policy)
+                × (policy.issuer ≡ Some issuer) × (policy.audience ≡ Some audience)
+                × jwt_spec.AcceptedHS256 key.now token.now policy now (take claims.length payload.new) claims
+    }
+    ensures live {
+        (claims : jwt_types.Claims) → result ≡ Some claims
+            → (expiry : ℕ) × (claims.expires ≡ Some expiry) × (now < expiry)
+    }
+{
+    let policy = Policy::new(Some(issuer), Some(audience));
+    match verify_jwt(key, token, &policy, now, payload) {
+        Ok(claims) => Some(claims),
+        Err(_) => None,
+    }
+}""",
+        ("hmac", "json", "jws"),
+        ghosts=("from native.List use take", "use Rattle.stack_jwt.specs as jwt_spec",
+                "use Rattle.stack_jwt.types as jwt_types"),
     ),
     "linear": Library(
         "Compute vector products, squared lengths and unit directions",
@@ -464,6 +648,29 @@ pub fn login_step(key: &[u8], code: u32, unix_time: u64, last_used: Option<u64>)
         ghosts=("use Rattle.stack_otp.specs.Codes as otp_codes",
                 "use Rattle.stack_otp.specs.Verify as otp_checks",
                 "from Rattle.stack_otp.types use Sha1"),
+    ),
+    "phc": Library(
+        "Make and check the Argon2id strings of stored passwords",
+        "use stack_phc::{Settings, Verdict, verify as verify_password};",
+        """/// Is this the password that the stored string was made from? This is only for trying it out: it takes
+/// strings with the smallest cost that Argon2id allows, 8 KiB and one pass, and refuses all others. That is
+/// far too cheap for real passwords. RFC 9106 recommends four lanes, with 2 GiB and one pass, or with 64 MiB
+/// and three.
+#[total]
+pub fn password_matches(password: &[u8], stored: &[u8], memory: &mut [u64; 1024]) -> bool
+    ensures exact {
+        result ≡ true
+            ↔ phc_spec.Verifies password.now stored.now (record { memory_kib = 8; passes = 1; lanes = 1 }) 1024
+    }
+{
+    let limits = Settings { memory_kib: 8, passes: 1, lanes: 1 };
+    match verify_password(password, stored, limits, memory) {
+        Verdict::Right => true,
+        _ => false,
+    }
+}""",
+        ("argon2", "blake2b", "tagcmp"),
+        ghosts=("use Rattle.stack_phc.specs as phc_spec",),
     ),
     "poly1305": Library(
         "Compute a Poly1305 tag under a one-time key",
@@ -618,6 +825,20 @@ pub fn header(cursor: u32, size: u32) -> (u32, u32)
     take_exact(cursor, 4, size)
 }""",
     ),
+    "sshsig": Library(
+        "Check and make SSH signatures, as git uses them",
+        "use stack_sshsig::verify as verify_ssh;",
+        """/// Is this the signature of this Ed25519 key on a git commit? `commit` is the commit object without its
+/// `gpgsig` header. `parse_public_key` in `stack_sshsig` reads the key from a line of a .pub file.
+#[total]
+pub fn commit_signed(key: &[u8; 32], commit: &[u8], signature: &[u8]) -> bool
+    ensures exact { result ≡ true ↔ sshsig_spec.Verifies key.now (bytes "git") commit.now signature.now }
+{
+    verify_ssh(key, b"git", commit, signature)
+}""",
+        ("base64", "ed25519", "sha256", "sha512"),
+        ghosts=("from text.TextBytes use bytes", "use Rattle.stack_sshsig.specs as sshsig_spec"),
+    ),
     "tagcmp": Library(
         "Compare tags without an early exit",
         "use stack_tagcmp::equal32;",
@@ -681,7 +902,7 @@ def catalog() -> str:
     lines = [f"Core {CORE_VERSION}"]
     for lib, info in LIBRARIES.items():
         also = f" (uses {', '.join(info.uses)})" if info.uses else ""
-        lines.append(f"  {lib:<8} {info.summary}{also}")
+        lines.append(f"  {lib:<10} {info.summary}{also}")
     return "\n".join(lines)
 
 
