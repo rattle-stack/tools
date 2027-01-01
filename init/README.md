@@ -208,12 +208,13 @@ To add it to a project that you have, name both: `rattle-add enroll passkey`.
 | [math](https://github.com/rattle-stack/core/tree/v0.16.0/math) | Compute reciprocal square roots with explicit floating-point rules | — |
 | [matrix](https://github.com/rattle-stack/core/tree/v0.16.0/matrix) | Apply and compose 2 by 2 transforms, transpose matrices and find determinants | linear, math |
 | [merkle](https://github.com/rattle-stack/core/tree/v0.16.0/merkle) | Check that an entry is in a public log, and that the log only grew | sha256, tagcmp |
-| [minisig](https://github.com/rattle-stack/core/tree/v0.16.0/minisig) | Check minisign signatures and sign files | base64, ed25519, sha512 |
+| [minisig](https://github.com/rattle-stack/core/tree/v0.16.0/minisig) | Check minisign signatures and sign files | base64, blake2b, ed25519, hmac, scrypt, sha256, sha512, tagcmp |
 | [mldsa](https://github.com/rattle-stack/core/tree/v0.16.0/mldsa) | Check post-quantum signatures with ML-DSA | sha3 |
 | [mlkem](https://github.com/rattle-stack/core/tree/v0.16.0/mlkem) | Agree on a shared key with ML-KEM-768 | sha3, tagcmp |
 | [numbers](https://github.com/rattle-stack/core/tree/v0.16.0/numbers) | Compute gcd and lcm, and import lemmas about them | — |
 | [otp](https://github.com/rattle-stack/core/tree/v0.16.0/otp) | Make and check the login codes of authenticator apps | hmac, sha256, tagcmp |
 | [p256](https://github.com/rattle-stack/core/tree/v0.16.0/p256) | Check ECDSA P-256 signatures | numbers, sha256 |
+| [paseto](https://github.com/rattle-stack/core/tree/v0.16.0/paseto) | Make and check PASETO version 4 tokens | blake2b, chacha20, ed25519, hmac, jws, numbers, p256, sha256, sha512, tagcmp |
 | [passkey](https://github.com/rattle-stack/core/tree/v0.16.0/passkey) | Check a passkey login on the server | ed25519, hmac, json, jws, jwt, numbers, p256, sha256, sha512, tagcmp |
 | [phc](https://github.com/rattle-stack/core/tree/v0.16.0/phc) | Make and check the Argon2id strings of stored passwords | argon2, blake2b, tagcmp |
 | [poly1305](https://github.com/rattle-stack/core/tree/v0.16.0/poly1305) | Compute a Poly1305 tag under a one-time key | — |
@@ -231,6 +232,7 @@ To add it to a project that you have, name both: `rattle-add enroll passkey`.
 | [tagcmp](https://github.com/rattle-stack/core/tree/v0.16.0/tagcmp) | Compare tags without an early exit | — |
 | [text](https://github.com/rattle-stack/core/tree/v0.16.0/text) | Search bounded fields, match a prefix or decode one UTF-8 scalar | — |
 | [varint](https://github.com/rattle-stack/core/tree/v0.16.0/varint) | Read and write LEB128 variable-length integers | — |
+| [webhook](https://github.com/rattle-stack/core/tree/v0.16.0/webhook) | Check signed webhooks from GitHub, Stripe and Standard Webhooks | ascii, base64, hex, hmac, sha256, tagcmp |
 | [x25519](https://github.com/rattle-stack/core/tree/v0.16.0/x25519) | Agree on a shared secret with X25519 | — |
 | [xwing](https://github.com/rattle-stack/core/tree/v0.16.0/xwing) | Agree on a shared secret with X25519 and ML-KEM-768 together | mlkem, sha3, tagcmp, x25519 |
 

@@ -372,6 +372,29 @@ EXAMPLES = {
     ];
     let sample_signed = es256_signed(&curve_key, b"sample", &curve_signature);
     if !sample_signed || es256_signed(&curve_key, b"simple", &curve_signature)"""),
+    "paseto": ("paseto_message", """// Made with a public test key. Do not use the key for anything else.
+    let paseto_key = [
+        0xe7u8, 0x40, 0x7c, 0x67, 0xc8, 0x8f, 0x6a, 0xc8, 0x81, 0x2c, 0xb7, 0x5d, 0x71, 0xa0, 0xd5, 0x62,
+        0x16, 0xe8, 0x2a, 0x65, 0x1c, 0x24, 0x3d, 0x92, 0xab, 0x1a, 0x65, 0xf5, 0xde, 0x2a, 0x6e, 0x69,
+    ];
+    let paseto_token = b"v4.public.eyJzdWIiOiJhbGljZSIsImV4cCI6IjIwMzAtMDEtMDFUMDA6MDA6MDBaIn0AFToBOop2G1xDaRqctpMiPFXFwtpCD7uQ_Xy4UNVuQqHT6zJq4aJV4bJxh4m1J0yVNuS-I6V9JPZ47_1URxsG.eyJraWQiOiJ0ZXN0In0";
+    let paseto_footer = b"{\\"kid\\":\\"test\\"}";
+    let mut paseto_out = [0u8; 64];
+    let paseto_size = match paseto_message(&paseto_key, paseto_token, paseto_footer, b"tenant-7", &mut paseto_out) {
+        Some(size) => size,
+        None => 0,
+    };
+    // The same token, where another implicit assertion or no footer is expected.
+    let other_tenant = match paseto_message(&paseto_key, paseto_token, paseto_footer, b"tenant-8", &mut paseto_out) {
+        Some(_) => true,
+        None => false,
+    };
+    let other_footer = match paseto_message(&paseto_key, paseto_token, b"", b"tenant-7", &mut paseto_out) {
+        Some(_) => true,
+        None => false,
+    };
+    let paseto_ok = paseto_size == 44 && paseto_out[0] == b'{' && paseto_out[43] == b'}';
+    if !paseto_ok || other_tenant || other_footer"""),
     "passkey": ("passkey_login", r"""// Made with a public test key. Do not use the key for anything else.
     let login_key = [
         0xa5u8, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21, 0x58, 0x20, 0xcd, 0x01, 0x48, 0x49, 0x30, 0x39,
@@ -467,6 +490,14 @@ EXAMPLES = {
     let (at_zero, present) = first_comma(&[b','], 1);
     if !found || comma != 1 || outside || unchanged != 0 || !present || at_zero != 0"""),
     "varint": ("reserve_for", "if reserve_for(127) != 1 || reserve_for(128) != 2 || reserve_for(u32::MAX) != 5"),
+    "webhook": ("github_signed", """// A test secret, and the header that GitHub would send with this body.
+    let hook_secret = b"example webhook secret";
+    let hook_body = b"{\\"action\\":\\"opened\\",\\"number\\":7}";
+    let hook_header = b"sha256=8af4b7322db94cbbae68ec87e9b05268a373044554bc23b57238c85d3d059e17";
+    let hook_right = github_signed(hook_secret, hook_header, hook_body);
+    // The same header with a changed body.
+    let hook_changed = github_signed(hook_secret, hook_header, b"{\\"action\\":\\"opened\\",\\"number\\":8}");
+    if !hook_right || hook_changed"""),
     "x25519": ("public_key", """let sent = public_key(&[5u8; 32]);
     if sent[0] != 0x50 || sent[31] != 0x5d"""),
     "xwing": (("xwing_public_key", "xwing_send", "xwing_receive"), """// Fixed bytes, only for this example. A real program must bring fresh random bytes from a generator that is

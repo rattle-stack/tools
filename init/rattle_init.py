@@ -668,7 +668,7 @@ pub fn download_approved(key_text: &[u8], signature_text: &[u8], digest: &[u8; 6
     let Some(signature) = parse_signature(signature_text) else { return false; };
     verify_hashed(&key, &signature, digest)
 }""",
-        ("base64", "ed25519"),
+        ("base64", "blake2b", "ed25519", "scrypt", "tagcmp"),
         ghosts=("use Rattle.stack_minisig.specs as minisig_spec",
                 "from Rattle.stack_minisig.types use Key as MinisigKey, Signature as MinisigSignature"),
     ),
@@ -778,6 +778,39 @@ pub fn es256_signed(key: &[u8; 64], message: &[u8], signature: &[u8; 64]) -> boo
 }""",
         ("numbers", "sha256"),
         ghosts=("use Rattle.stack_p256.specs as p256_spec",),
+    ),
+    "paseto": Library(
+        "Make and check PASETO version 4 tokens",
+        "use stack_paseto::{PublicKey as PasetoKey, verify_public as verify_paseto};",
+        """/// Check a `v4.public` token. If it is right, its message is the first bytes of `out`, as many as the result says.
+/// `footer` and `implicit` are the footer and the implicit assertion that you expect, or empty. A token with
+/// others is refused.
+///
+/// The message is only bytes here. You still have to read it, and check when it expires (`exp`, `nbf`), whom it
+/// is for (`aud`) and who issued it (`iss`).
+///
+/// It works for up to 3982 bytes of message, footer and implicit assertion together. For more, make `work` longer.
+#[total]
+pub fn paseto_message(
+    key: &[u8; 32], token: &[u8], footer: &[u8], implicit: &[u8], out: &mut [u8],
+) -> Option<usize>
+    ensures accepted {
+        (size : ℕ) → result ≡ Some size
+            → (size ≤ length out.old)
+                × paseto_spec.Public key.now footer.now implicit.now (take size out.new) token.now
+    }
+    ensures refused {
+        result ≡ None → (message : List ℕ) → length message ≤ length out.old
+            → length message + length footer.now + length implicit.now ≤ 3982
+            → paseto_spec.Public key.now footer.now implicit.now message token.now → ⊥
+    }
+    ensures kept { result ≡ None → out.new ≡ out.old }
+{
+    let mut work = [0u8; 4096];
+    verify_paseto(&PasetoKey::from_bytes(*key), token, footer, implicit, &mut work, out)
+}""",
+        ("blake2b", "chacha20", "ed25519", "jws", "tagcmp"),
+        ghosts=("from native.List use take", "use Rattle.stack_paseto.specs as paseto_spec"),
     ),
     "passkey": Library(
         "Check a passkey login on the server",
@@ -1043,6 +1076,26 @@ pub fn reserve_for(value: u32) -> usize
 {
     encoded_len_u32(value)
 }""",
+    ),
+    "webhook": Library(
+        "Check signed webhooks from GitHub, Stripe and Standard Webhooks",
+        "use stack_webhook::verify_github;",
+        """/// Did GitHub sign this body with your secret? `header` is the value of `X-Hub-Signature-256`, and `body` is the
+/// raw body, before anything parses it.
+///
+/// GitHub signs no time, so an old webhook is as right as a new one. Remember the values of `X-GitHub-Delivery`
+/// to refuse one that comes twice. That header and `X-GitHub-Event` are not signed.
+#[total]
+pub fn github_signed(secret: &[u8], header: &[u8], body: &[u8]) -> bool
+    ensures yes {
+        result ≡ true → (0 < length secret.now) × (header.now ≡ webhook_spec.github_text secret.now body.now)
+    }
+    ensures no { result ≡ false → webhook_spec.GithubRight secret.now header.now body.now → ⊥ }
+{
+    verify_github(secret, header, body).is_ok()
+}""",
+        ("ascii", "base64", "hex", "hmac", "sha256", "tagcmp"),
+        ghosts=("use Rattle.stack_webhook.specs as webhook_spec",),
     ),
     "x25519": Library(
         "Agree on a shared secret with X25519",

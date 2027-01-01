@@ -94,6 +94,7 @@ _CORE_TAGS = {
     "numbers": "gcd lcm number-theory arithmetic",
     "otp": "cryptography totp hotp login code 2fa authenticator one-time",
     "p256": "cryptography signature verify ecdsa es256 secp256r1 nist-p256",
+    "paseto": "cryptography token paseto login session verify signing encryption authentication ed25519 v4",
     "passkey": "cryptography passkey webauthn login authentication fido2 assertion",
     "phc": "cryptography password hash login argon2id storage",
     "poly1305": "cryptography mac authentication one-time",
@@ -111,6 +112,7 @@ _CORE_TAGS = {
     "tagcmp": "cryptography constant-time comparison",
     "text": "parsing delimiter bytes prefix search utf8 unicode",
     "varint": "encoding leb128 varint integers protobuf wasm",
+    "webhook": "cryptography webhook github stripe signature verify hmac http authentication",
     "x25519": "cryptography key-exchange diffie-hellman curve25519",
     "xwing": "cryptography kem key-exchange post-quantum hybrid x-wing x25519 ml-kem encapsulation",
 }
