@@ -75,6 +75,17 @@ EXAMPLES = {
     if id[0] != 0x50 || id[31] != 0x82"""),
     "bytes": ("port", "if port(0x01, 0xbb) != 443"),
     "calendar": ("february_days", "if february_days(2000) != 29 || february_days(1900) != 28 || february_days(2024) != 29"),
+    "cbor": ("battery_report", """// The report {"id": 7, "level": 93}.
+    let battery_ok = match battery_report(b"\\xa2\\x62id\\x07\\x65level\\x18\\x5d") {
+        Some((id, level)) => id == 7 && level == 93,
+        None => false,
+    };
+    // A level of 101, a byte after the map, a name that is missing, and the 7 in two bytes.
+    let battery_wrong = battery_report(b"\\xa2\\x62id\\x07\\x65level\\x18\\x65").is_some()
+        || battery_report(b"\\xa2\\x62id\\x07\\x65level\\x18\\x5d\\x00").is_some()
+        || battery_report(b"\\xa1\\x65level\\x18\\x5d").is_some()
+        || battery_report(b"\\xa2\\x62id\\x18\\x07\\x65level\\x18\\x5d").is_some();
+    if !battery_ok || battery_wrong"""),
     "chacha20": ("crypt", """let mut text = [b'h', b'i'];
     let hidden = crypt(&[0u8; 32], &[0u8; 12], &mut text);
     let cipher_byte = text[0];
@@ -141,9 +152,38 @@ EXAMPLES = {
     if high_digit != b'a' || low_digit != b'5'"""),
     "hkdf": ("purpose_key", """let mut derived = [0u8; 32];
     if !purpose_key(&[0u8; 32], &[7u8], &mut derived) || derived[0] != 0x1d || derived[31] != 0xa3"""),
+    "hkdf512": ("connection_keys", """// The secret would come from a key exchange.
+    let (client_sends, client_receives) = connection_keys(&[9u8; 32], b"handshake 1", true);
+    let (server_sends, server_receives) = connection_keys(&[9u8; 32], b"handshake 1", false);
+    let ends_agree = client_sends == server_receives && server_sends == client_receives;
+    let keys_known = client_sends[0] == 0xf9 && client_sends[31] == 0xcd
+        && client_receives[0] == 0xc7 && client_receives[31] == 0x29;
+    if !ends_agree || !keys_known || client_sends == client_receives"""),
     "hmac": ("request_signed", """let request = [b'a', b'b', b'c'];
     let request_tag = [0xfdu8, 0x7a, 0xdb, 0x15, 0x2c, 0x05, 0xef, 0x80, 0xdc, 0xcf, 0x50, 0xa1, 0xfa, 0x4c, 0x05, 0xd5, 0xa3, 0xec, 0x6d, 0xa9, 0x55, 0x75, 0xfc, 0x31, 0x2a, 0xe7, 0xc5, 0xd0, 0x91, 0x83, 0x63, 0x51];
     if !request_signed(&[0u8; 32], &request, &request_tag) || request_signed(&[1u8; 32], &request, &request_tag)"""),
+    "hmac512": ("tagged_message", """let packet_tag512 = [
+        0x89u8, 0xce, 0xa5, 0x66, 0x87, 0xfe, 0x00, 0xc9, 0xe2, 0xce, 0x09, 0xe2, 0x0b, 0xed, 0xb7, 0x69,
+        0x40, 0xd1, 0x13, 0xc0, 0xd8, 0x6b, 0x40, 0x44, 0xd7, 0xd3, 0x96, 0x96, 0x6f, 0xbc, 0xd1, 0x0a,
+        0xc3, 0xe8, 0xb5, 0x69, 0x99, 0x03, 0x5f, 0xcd, 0x23, 0x00, 0x2e, 0x99, 0xec, 0x13, 0xed, 0xf2,
+        0x8f, 0x10, 0xa7, 0x22, 0xc3, 0x2b, 0xa3, 0x38, 0x9d, 0x3f, 0x38, 0xa0, 0x80, 0xb7, 0x8f, 0x4c,
+    ];
+    let mut tagged_packet = [0u8; 79];
+    tagged_packet[..15].copy_from_slice(b"restart node 12");
+    tagged_packet[15..].copy_from_slice(&packet_tag512);
+    // HMAC fills a short key with zeros. So the first 63 bytes of this key give the same tag, and are too short.
+    let mut packet_key = [7u8; 64];
+    packet_key[63] = 0;
+    let packet_right = match tagged_message(&packet_key, &tagged_packet) {
+        Some(message) => message.len() == 15 && message[0] == b'r' && message[14] == b'2',
+        None => false,
+    };
+    let packet_other_key = tagged_message(&[8u8; 64], &tagged_packet).is_some();
+    let packet_short_key = tagged_message(&packet_key[..63], &tagged_packet).is_some();
+    // Node 13 instead of 12, with the same tag.
+    tagged_packet[14] = b'3';
+    let packet_changed = tagged_message(&packet_key, &tagged_packet).is_some();
+    if !packet_right || packet_other_key || packet_short_key || packet_changed"""),
     "hpke": ("open_message", """let sender_share = [
         0x50u8, 0xa6, 0x14, 0x09, 0xb1, 0xdd, 0xd0, 0x32, 0x5e, 0x9b, 0x16, 0xb7, 0x00, 0xe7, 0x19, 0xe9,
         0x77, 0x2c, 0x07, 0x00, 0x0b, 0x1b, 0xd7, 0x78, 0x6e, 0x90, 0x7c, 0x65, 0x3d, 0x20, 0x49, 0x5d,
@@ -156,6 +196,33 @@ EXAMPLES = {
     let still_sealed = letter[0];
     let letter_ok = open_message(&sender_share, &[7u8; 32], b"my app v1", &[1u8], &mut letter, &seal_tag);
     if wrong_header || still_sealed != 0x87 || !letter_ok || letter[0] != b'h' || letter[1] != b'i'"""),
+    "httpsig": ("admit_request", """// Signed with a public test key. Do not use the key for anything else.
+    let agent_key = [
+        0xaau8, 0xdf, 0x84, 0x74, 0x74, 0x22, 0x22, 0xf9, 0xbe, 0x17, 0xc1, 0x18, 0x90, 0xd2, 0xa6, 0x2c,
+        0x49, 0xbd, 0x32, 0xe5, 0xcf, 0xce, 0x2e, 0x4b, 0x97, 0xc6, 0xcf, 0x07, 0x61, 0xc2, 0xfb, 0x52,
+    ];
+    let agent_input = b"sig1=(\\"@method\\" \\"@authority\\" \\"@path\\" \\"@query\\");created=1800000000";
+    let agent_signature = b"sig1=:2dKoYAJ9BVr3YcokeAk1ZDReRpXPv5K+YR8EM9RT+/dCoWvbNkWlWVO9+kMdea8poG2RTlCzFqTm5j1tEgDUAg==:";
+    let request_admitted = match admit_request(
+        &agent_key, b"sig1", agent_input, agent_signature, b"GET", b"example.com", b"/orders", b"?page=2", 1800000030,
+    ) {
+        Some(said) => said.created == 1800000000 && said.nonce.is_none(),
+        None => false,
+    };
+    // The same signature for another path, and 66 seconds after it was made.
+    let other_path = admit_request(
+        &agent_key, b"sig1", agent_input, agent_signature, b"GET", b"example.com", b"/admin", b"?page=2", 1800000030,
+    ).is_some();
+    let too_late = admit_request(
+        &agent_key, b"sig1", agent_input, agent_signature, b"GET", b"example.com", b"/orders", b"?page=2", 1800000066,
+    ).is_some();
+    // A right signature by the same key that does not cover the query.
+    let bare_input = b"sig1=(\\"@method\\" \\"@authority\\" \\"@path\\");created=1800000000";
+    let bare_signature = b"sig1=:JSbnJLPlBLzIjsNW2ddJhmslkdo7cNYb/kJhTfdMNk8aPFz3sBe1R6nEsF5WPlwagtjiI2MJ4Il5b/TNY3XqCg==:";
+    let query_open = admit_request(
+        &agent_key, b"sig1", bare_input, bare_signature, b"GET", b"example.com", b"/orders", b"?page=2", 1800000030,
+    ).is_some();
+    if !request_admitted || other_path || too_late || query_open"""),
     "inverse": ("undo_multiplier", """let (undo, exists) = undo_multiplier(3, 11);
     let (_, none) = undo_multiplier(2, 4);
     if !exists || undo != 4 || none"""),

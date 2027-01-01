@@ -293,6 +293,59 @@ pub fn february_days(year: u32) -> u8
     if is_leap_year(year) { 29 } else { 28 }
 }""",
     ),
+    "cbor": Library(
+        "Read and write deterministic CBOR",
+        "use stack_cbor::parse as parse_cbor;",
+        """/// The device and its battery level, from a report that is the CBOR map {"id": a number, "level": 0 to 100}.
+///
+/// None for anything else: another name, a name too many or too few, a level above 100, a byte after the map, or a
+/// longer way to write the same. So a device and a level have exactly one report that is accepted.
+#[total]
+pub fn battery_report(report: &[u8]) -> Option<(u64, u64)>
+    ensures found {
+        (id level : ℕ) → result ≡ Some (id, level)
+            → (level ≤ 100)
+                × cbor_spec.IsMap
+                    ((cbor_spec.text_item (bytes "id"), cbor_spec.head 0 id)
+                        ∷ (cbor_spec.text_item (bytes "level"), cbor_spec.head 0 level) ∷ [])
+                    report.now
+    }
+    ensures refused {
+        result ≡ None → (pairs : List (List ℕ × List ℕ))
+            → cbor_spec.IsMap pairs report.now → (id level : ℕ) → id < 2 ^ 64 → level ≤ 100
+            → pairs
+                ≢ (cbor_spec.text_item (bytes "id"), cbor_spec.head 0 id)
+                    ∷ (cbor_spec.text_item (bytes "level"), cbor_spec.head 0 level) ∷ []
+    }
+{
+    let Some(map) = parse_cbor(report) else { return None; };
+    let Some(mut pairs) = map.members() else { return None; };
+    // The head of a map of two pairs.
+    let [0xa2, ..] = report else { return None; };
+    let Some((first, id)) = pairs.next() else { return None; };
+    let Some((second, level)) = pairs.next() else { return None; };
+    // A text has its length in its first byte.
+    let [0x62, b'i', b'd'] = first.encoded() else { return None; };
+    let [0x65, b'l', b'e', b'v', b'e', b'l'] = second.encoded() else { return None; };
+    let Some(id) = id.as_u64() else { return None; };
+    let Some(level) = level.as_u64() else { return None; };
+    // From here on the map is known: these two pairs, in this order.
+    prove! { (pairs : List (List ℕ × List ℕ)) → cbor_spec.IsMap pairs report.now → length pairs ≡ 2 };
+    prove! {
+        (pairs : List (List ℕ × List ℕ)) → cbor_spec.IsMap pairs report.now
+            → pairs
+                ≡ (cbor_spec.text_item (bytes "id"), cbor_spec.head 0 id)
+                    ∷ (cbor_spec.text_item (bytes "level"), cbor_spec.head 0 level) ∷ []
+    };
+    if level > 100 {
+        // A level above 100 is written in another way than every level that is allowed.
+        prove! { (n : ℕ) → n ≤ 100 → cbor_spec.head 0 n ≢ cbor_spec.head 0 level };
+        return None;
+    }
+    Some((id, level))
+}""",
+        ghosts=("from text.TextBytes use bytes", "use Rattle.stack_cbor.specs as cbor_spec"),
+    ),
     "chacha20": Library(
         "Encrypt with the ChaCha20 stream cipher, without authentication",
         "use stack_chacha20::xor_stream;",
@@ -462,6 +515,41 @@ pub fn purpose_key(prk: &[u8; 32], label: &[u8], key: &mut [u8; 32]) -> bool
         ("hmac", "sha256"),
         ghosts=("use Rattle.stack_hkdf.specs as hkdf_spec",),
     ),
+    "hkdf512": Library(
+        "Derive keys with HKDF-SHA-512 and HKDF-SHA-384",
+        "use stack_hkdf512::{expand_sha512, extract_sha512};",
+        """/// The two keys of one end of a connection: the first for what it sends, the second for what it receives. Both
+/// ends call this with the same secret and salt, and one of them is the client. What one end sends with is then
+/// what the other receives with, and each direction has a label of its own.
+///
+/// `secret` is the result of a key exchange, and not a password. Put the name of your protocol in the two labels.
+#[total]
+pub fn connection_keys(secret: &[u8], salt: &[u8], client: bool) -> ([u8; 32], [u8; 32])
+    ensures client_end {
+        client ≡ true
+            → (result.0 ≡ hkdf512_spec.expand_sha512 (hkdf512_spec.extract_sha512 salt.now secret.now)
+                    (bytes "example v1 client to server") 32)
+                × (result.1 ≡ hkdf512_spec.expand_sha512 (hkdf512_spec.extract_sha512 salt.now secret.now)
+                    (bytes "example v1 server to client") 32)
+    }
+    ensures server_end {
+        client ≡ false
+            → (result.0 ≡ hkdf512_spec.expand_sha512 (hkdf512_spec.extract_sha512 salt.now secret.now)
+                    (bytes "example v1 server to client") 32)
+                × (result.1 ≡ hkdf512_spec.expand_sha512 (hkdf512_spec.extract_sha512 salt.now secret.now)
+                    (bytes "example v1 client to server") 32)
+    }
+{
+    let prk = extract_sha512(salt, secret);
+    let mut to_server = [0u8; 32];
+    let mut to_client = [0u8; 32];
+    expand_sha512(&prk, b"example v1 client to server", &mut to_server);
+    expand_sha512(&prk, b"example v1 server to client", &mut to_client);
+    if client { (to_server, to_client) } else { (to_client, to_server) }
+}""",
+        ("hmac512", "sha512"),
+        ghosts=("from text.TextBytes use bytes", "use Rattle.stack_hkdf512.specs as hkdf512_spec"),
+    ),
     "hmac": Library(
         "Make and check HMAC-SHA-256 tags",
         "use stack_hmac::verify;",
@@ -474,6 +562,36 @@ pub fn request_signed(key: &[u8; 32], request: &[u8], tag: &[u8]) -> bool
 }""",
         ("sha256", "tagcmp"),
         ghosts=("use Rattle.stack_hmac.specs as hmac_spec",),
+    ),
+    "hmac512": Library(
+        "Make and check HMAC-SHA-512 and HMAC-SHA-384 tags",
+        "use stack_hmac512::verify_sha512;",
+        """/// The message of a packet that ends with its HMAC-SHA-512 tag of 64 bytes, or None if the tag is wrong. A key of
+/// fewer than 64 bytes is refused, as RFC 7518 asks for HS512.
+///
+/// An old packet is as right as a new one. Put a counter or a time in the message to refuse one that comes twice.
+#[total]
+pub fn tagged_message<'a>(key: &[u8], packet: &'a [u8]) -> Option<&'a [u8]>
+    ensures right {
+        (message : _) → result ≡ Some message
+            → (64 ≤ length key.now) × (64 ≤ length packet.now)
+                × (message.now ≡ take (length packet.now - 64) packet.now)
+                × (drop (length packet.now - 64) packet.now ≡ hmac512_spec.hmac_sha512 key.now message.now)
+    }
+    ensures refused {
+        result ≡ None → 64 ≤ length key.now → 64 ≤ length packet.now
+            → drop (length packet.now - 64) packet.now
+                ≢ hmac512_spec.hmac_sha512 key.now (take (length packet.now - 64) packet.now)
+    }
+{
+    if key.len() < 64 {
+        return None;
+    }
+    let Some((message, tag)) = packet.split_last_chunk::<64>() else { return None; };
+    if verify_sha512(key, message, tag) { Some(message) } else { None }
+}""",
+        ("sha512", "tagcmp"),
+        ghosts=("use Rattle.stack_hmac512.specs as hmac512_spec",),
     ),
     "hpke": Library(
         "Encrypt to a public key with HPKE",
@@ -501,6 +619,62 @@ pub fn open_message(
 }""",
         ("aead", "chacha20", "hkdf", "hmac", "poly1305", "sha256", "x25519"),
         ghosts=("use Rattle.stack_hpke.specs as hpke_spec",),
+    ),
+    "httpsig": Library(
+        "Check and make HTTP Message Signatures with Ed25519",
+        "use stack_httpsig::{Component, Parameters as RequestParameters, verify as verify_request};",
+        """/// Let a request in, and hand back what its signature says. The signature with this label has to be right for the
+/// key, it has to cover the method, the authority, the path and the query, and it was made at most 60 seconds ago.
+/// Clocks may differ by 5 seconds.
+///
+/// Pass the four values that your program will act on, as they stand in the request: the query with its question
+/// mark, and nothing decoded. The body is not covered, and the same request passes again until it is too old. If
+/// that matters to you, also cover `content-digest` and compare it with the body, and remember each `nonce`.
+/// None for anything else, and also if the text that was signed is longer than 2048 bytes.
+#[total]
+pub fn admit_request<'a>(
+    key: &[u8; 32], label: &[u8], signature_input: &'a [u8], signature: &[u8], method: &[u8], authority: &[u8],
+    path: &[u8], query: &[u8], now: u64,
+) -> Option<RequestParameters<'a>>
+    ensures signed {
+        (said : httpsig_types.Parameters) → result ≡ Some said
+            → httpsig_spec.Right key.now label.now signature_input.now signature.now
+                (record { identifier = record { now = bytes "\\"@method\\"" }; value = method; required = true }
+                    ∷ record { identifier = record { now = bytes "\\"@authority\\"" }; value = authority; required = true }
+                    ∷ record { identifier = record { now = bytes "\\"@path\\"" }; value = path; required = true }
+                    ∷ record { identifier = record { now = bytes "\\"@query\\"" }; value = query; required = true }
+                    ∷ [])
+                now 60 5 said
+    }
+    ensures covered {
+        (said : httpsig_types.Parameters) → result ≡ Some said
+            → let names = httpsig_spec.covered_by (httpsig_spec.value_at label.now signature_input.now) in
+                (httpsig_spec.among (bytes "\\"@method\\"") names ≡ true)
+                    × (httpsig_spec.among (bytes "\\"@authority\\"") names ≡ true)
+                    × (httpsig_spec.among (bytes "\\"@path\\"") names ≡ true)
+                    × (httpsig_spec.among (bytes "\\"@query\\"") names ≡ true)
+    }
+    ensures fresh {
+        (said : httpsig_types.Parameters) → result ≡ Some said
+            → (said.created ≤ now + 5) × (now ≤ said.created + 65)
+    }
+{
+    let parts = [
+        Component { identifier: b"\\"@method\\"", value: method, required: true },
+        Component { identifier: b"\\"@authority\\"", value: authority, required: true },
+        Component { identifier: b"\\"@path\\"", value: path, required: true },
+        Component { identifier: b"\\"@query\\"", value: query, required: true },
+    ];
+    let mut work = [0u8; 2048];
+    let mut covered = [false; 4];
+    match verify_request(key, label, signature_input, signature, &parts, now, 60, 5, &mut work, &mut covered) {
+        Ok(said) => Some(said),
+        Err(_) => None,
+    }
+}""",
+        ("base64", "ed25519"),
+        ghosts=("from text.TextBytes use bytes", "use Rattle.stack_httpsig.specs as httpsig_spec",
+                "use Rattle.stack_httpsig.types as httpsig_types"),
     ),
     "inverse": Library(
         "Find a modular inverse, or learn that there is none",

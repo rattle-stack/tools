@@ -189,6 +189,7 @@ To add it to a project that you have, name both: `rattle-add enroll passkey`.
 | [blake2s](https://github.com/rattle-stack/core/tree/v0.18.0/blake2s) | Hash with BLAKE2s, with or without a key | — |
 | [bytes](https://github.com/rattle-stack/core/tree/v0.18.0/bytes) | Encode and decode unsigned words in wire order | — |
 | [calendar](https://github.com/rattle-stack/core/tree/v0.18.0/calendar) | Check leap years, month lengths and dates, and count days | — |
+| [cbor](https://github.com/rattle-stack/core/tree/v0.18.0/cbor) | Read and write deterministic CBOR | — |
 | [chacha20](https://github.com/rattle-stack/core/tree/v0.18.0/chacha20) | Encrypt with the ChaCha20 stream cipher, without authentication | — |
 | [checkpoint](https://github.com/rattle-stack/core/tree/v0.18.0/checkpoint) | Check that an entry is in a log with a signed checkpoint | base64, ed25519, hex, merkle, sha256, sha512, tagcmp |
 | [checksum](https://github.com/rattle-stack/core/tree/v0.18.0/checksum) | Compute Adler-32, Fletcher-16 and the Internet checksum | — |
@@ -198,8 +199,11 @@ To add it to a project that you have, name both: `rattle-add enroll passkey`.
 | [frames](https://github.com/rattle-stack/core/tree/v0.18.0/frames) | Read length-prefixed messages and report split or oversized frames | binary, bytes |
 | [hex](https://github.com/rattle-stack/core/tree/v0.18.0/hex) | Encode and decode hexadecimal with a proved round trip | — |
 | [hkdf](https://github.com/rattle-stack/core/tree/v0.18.0/hkdf) | Derive keys with HKDF-SHA-256 | hmac, sha256, tagcmp |
+| [hkdf512](https://github.com/rattle-stack/core/tree/v0.18.0/hkdf512) | Derive keys with HKDF-SHA-512 and HKDF-SHA-384 | hmac512, sha512, tagcmp |
 | [hmac](https://github.com/rattle-stack/core/tree/v0.18.0/hmac) | Make and check HMAC-SHA-256 tags | sha256, tagcmp |
+| [hmac512](https://github.com/rattle-stack/core/tree/v0.18.0/hmac512) | Make and check HMAC-SHA-512 and HMAC-SHA-384 tags | sha512, tagcmp |
 | [hpke](https://github.com/rattle-stack/core/tree/v0.18.0/hpke) | Encrypt to a public key with HPKE | aead, chacha20, hkdf, hmac, poly1305, sha256, tagcmp, x25519 |
+| [httpsig](https://github.com/rattle-stack/core/tree/v0.18.0/httpsig) | Check and make HTTP Message Signatures with Ed25519 | base64, ed25519, sha512 |
 | [inverse](https://github.com/rattle-stack/core/tree/v0.18.0/inverse) | Find a modular inverse, or learn that there is none | numbers |
 | [json](https://github.com/rattle-stack/core/tree/v0.18.0/json) | Read JSON strictly, without copying it | — |
 | [jwk](https://github.com/rattle-stack/core/tree/v0.18.0/jwk) | Find an Ed25519 or P-256 public key in a JSON Web Key Set | ed25519, hmac, json, jws, jwt, numbers, p256, sha256, sha512, tagcmp |
