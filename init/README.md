@@ -197,6 +197,7 @@ Repeat `--with` at creation time to include multiple examples. For instance,
 | [hpke](https://github.com/rattle-stack/core/tree/v0.12.0/hpke) | Encrypt to a public key with HPKE | aead, chacha20, hkdf, hmac, poly1305, sha256, tagcmp, x25519 |
 | [inverse](https://github.com/rattle-stack/core/tree/v0.12.0/inverse) | Find a modular inverse, or learn that there is none | numbers |
 | [json](https://github.com/rattle-stack/core/tree/v0.12.0/json) | Read JSON strictly, without copying it | — |
+| [jwk](https://github.com/rattle-stack/core/tree/v0.12.0/jwk) | Find an Ed25519 public key in a JSON Web Key Set | ed25519, hmac, json, jws, jwt, sha256, sha512, tagcmp |
 | [jws](https://github.com/rattle-stack/core/tree/v0.12.0/jws) | Make and check signed tokens in the compact form of JWS | ed25519, hmac, sha256, sha512, tagcmp |
 | [jwt](https://github.com/rattle-stack/core/tree/v0.12.0/jwt) | Check JSON Web Tokens: signature, header, dates, issuer and audience | ed25519, hmac, json, jws, sha256, sha512, tagcmp |
 | [linear](https://github.com/rattle-stack/core/tree/v0.12.0/linear) | Compute vector products, squared lengths and unit directions | math |

@@ -488,6 +488,25 @@ pub fn number_field(text: &[u8], name: &[u8]) -> Option<u64>
 }""",
         ghosts=("use Rattle.stack_json.specs as json_spec",),
     ),
+    "jwk": Library(
+        "Find an Ed25519 public key in a JSON Web Key Set",
+        "use stack_jwk::find_ed25519;",
+        """/// The public key with this key id in the key set that a login server publishes. Keys of other types are
+/// passed over. None if no Ed25519 key has the key id, if two have it, or if the one is not fit for checking
+/// signatures. Get the set over HTTPS, from an address in your own configuration.
+#[total]
+pub fn server_key(key_set: &[u8], key_id: &[u8]) -> Option<[u8; 32]>
+    ensures found { (key : List ℕ) → result ≡ Some key → jwk_spec.KeyFor key_set.now key_id.now key }
+    ensures complete { (key : List ℕ) → jwk_spec.KeyFor key_set.now key_id.now key → result ≡ Some key }
+{
+    match find_ed25519(key_set, key_id) {
+        Ok(key) => Some(key),
+        Err(_) => None,
+    }
+}""",
+        ("json", "jws", "jwt", "sha256"),
+        ghosts=("use Rattle.stack_jwk.specs as jwk_spec",),
+    ),
     "jws": Library(
         "Make and check signed tokens in the compact form of JWS",
         "use stack_jws::{HS256_JWT, verify_hs256 as verify_token};",

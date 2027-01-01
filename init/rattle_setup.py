@@ -125,6 +125,17 @@ EXAMPLES = {
         None => false,
     };
     if listen_port != 8080 || twice"""),
+    "jwk": ("server_key", """// The EC key of RFC 7517 and the Ed25519 key of RFC 8037, with the same key id. The first is passed over.
+    let key_set = b"{\\"keys\\":[{\\"kty\\":\\"EC\\",\\"crv\\":\\"P-256\\",\\"kid\\":\\"2027\\",\\"x\\":\\"MKBCTNIcKUSDii11ySs3526iDZ8AiTo7Tu6KPAqv7D4\\",\\"y\\":\\"4Etl6SRW2YiLUrN5vfvVHuhp7x8PxltmWWlbbM4IFyM\\"},{\\"kty\\":\\"OKP\\",\\"crv\\":\\"Ed25519\\",\\"kid\\":\\"2027\\",\\"x\\":\\"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\\"}]}";
+    let found_key = match server_key(key_set, b"2027") {
+        Some(key) => key,
+        None => [0u8; 32],
+    };
+    let unknown_id = match server_key(key_set, b"2026") {
+        Some(_) => false,
+        None => true,
+    };
+    if found_key[0] != 0xd7 || found_key[31] != 0x1a || !unknown_id"""),
     "jws": ("token_payload", """let signed_token = b"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.aGk.zOW9yHcjKfKfqigY8w_3FxHQBWemTL7X_eygaKihGzo";
     let mut said = [0u8; 2];
     let other_key = match token_payload(&[8u8; 32], signed_token, &mut said) {

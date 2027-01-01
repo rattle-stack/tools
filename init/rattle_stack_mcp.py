@@ -80,6 +80,7 @@ _CORE_TAGS = {
     "hpke": "cryptography hpke encryption public-key encrypt decrypt rfc9180 x25519",
     "inverse": "modular-inverse arithmetic number-theory",
     "json": "parsing json text parser config rfc8259",
+    "jwk": "cryptography jwk jwks key-set public-key ed25519 jwt login rfc7517",
     "jws": "cryptography token jws jwt signature sign verify hs256 eddsa",
     "jwt": "cryptography token jwt login session claims verify authentication",
     "linear": "geometry vectors math graphics",
