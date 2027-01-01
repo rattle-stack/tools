@@ -12,5 +12,10 @@ This product includes software developed at Anthropic PBC.
 Source: https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56
 Rattle guide: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/GUIDE.md
 
+Example data
+The mldsa example that rattle_setup.py generates has case 1 of
+mldsa_44_verify_test.json from C2SP's Wycheproof (Apache License 2.0),
+https://github.com/C2SP/wycheproof. It is copied into another format.
+
 RattleStack is an independent community project. Rattle Init does not
 bundle the Rattle compiler, AnTT or their standard libraries.

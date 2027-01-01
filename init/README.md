@@ -205,8 +205,11 @@ Repeat `--with` at creation time to include multiple examples. For instance,
 | [matrix](https://github.com/rattle-stack/core/tree/v0.15.0/matrix) | Apply and compose 2 by 2 transforms, transpose matrices and find determinants | linear, math |
 | [merkle](https://github.com/rattle-stack/core/tree/v0.15.0/merkle) | Check that an entry is in a public log, and that the log only grew | sha256, tagcmp |
 | [minisig](https://github.com/rattle-stack/core/tree/v0.15.0/minisig) | Check minisign signatures and sign files | base64, ed25519, sha512 |
+| [mldsa](https://github.com/rattle-stack/core/tree/v0.15.0/mldsa) | Check post-quantum signatures with ML-DSA | sha3 |
 | [numbers](https://github.com/rattle-stack/core/tree/v0.15.0/numbers) | Compute gcd and lcm, and import lemmas about them | — |
 | [otp](https://github.com/rattle-stack/core/tree/v0.15.0/otp) | Make and check the login codes of authenticator apps | hmac, sha256, tagcmp |
+| [p256](https://github.com/rattle-stack/core/tree/v0.15.0/p256) | Check ECDSA P-256 signatures | numbers, sha256 |
+| [passkey](https://github.com/rattle-stack/core/tree/v0.15.0/passkey) | Check a passkey login on the server | ed25519, hmac, json, jws, jwt, numbers, p256, sha256, sha512, tagcmp |
 | [phc](https://github.com/rattle-stack/core/tree/v0.15.0/phc) | Make and check the Argon2id strings of stored passwords | argon2, blake2b, tagcmp |
 | [poly1305](https://github.com/rattle-stack/core/tree/v0.15.0/poly1305) | Compute a Poly1305 tag under a one-time key | — |
 | [queue](https://github.com/rattle-stack/core/tree/v0.15.0/queue) | Push, pop and inspect bytes in a caller-owned circular queue | — |

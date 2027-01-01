@@ -639,6 +639,25 @@ pub fn download_approved(key_text: &[u8], signature_text: &[u8], digest: &[u8; 6
         ghosts=("use Rattle.stack_minisig.specs as minisig_spec",
                 "from Rattle.stack_minisig.types use Key as MinisigKey, Signature as MinisigSignature"),
     ),
+    "mldsa": Library(
+        "Check post-quantum signatures with ML-DSA",
+        "use stack_mldsa::verify as verify_mldsa;",
+        """/// Is this an ML-DSA-44 signature of the message by this key, with an empty context? True is always the answer
+/// of FIPS 204. Two loops of the standard have no limit, and here they have one. If they need more, the answer
+/// is false.
+#[total]
+pub fn mldsa_signed(key: &[u8; 1312], message: &[u8], signature: &[u8; 2420]) -> bool
+    ensures sound { result ≡ true → mldsa_spec.Verify mldsa_spec.ML-DSA-44 key.now message.now signature.now [] }
+    ensures complete {
+        mldsa_spec.Finishes mldsa_spec.ML-DSA-44 1008 272 key.now signature.now
+            → mldsa_spec.Verify mldsa_spec.ML-DSA-44 key.now message.now signature.now [] → result ≡ true
+    }
+{
+    verify_mldsa(key, message, &[], signature)
+}""",
+        ("sha3",),
+        ghosts=("use Rattle.stack_mldsa.specs as mldsa_spec",),
+    ),
     "numbers": Library(
         "Compute gcd and lcm, and import lemmas about them",
         "use stack_numbers::gcd_u64;",
@@ -667,6 +686,55 @@ pub fn login_step(key: &[u8], code: u32, unix_time: u64, last_used: Option<u64>)
         ghosts=("use Rattle.stack_otp.specs.Codes as otp_codes",
                 "use Rattle.stack_otp.specs.Verify as otp_checks",
                 "from Rattle.stack_otp.types use Sha1"),
+    ),
+    "p256": Library(
+        "Check ECDSA P-256 signatures",
+        "use stack_p256::verify as verify_p256;",
+        """/// Is this an ES256 signature of the message by this key? That is ECDSA on P-256 with SHA-256. The key is
+/// x and then y, and the signature is r and then s. A key that is not a point of the curve gives false.
+/// A signature is not unique: (r, n - s) is right too, so do not use one as an identifier.
+#[total]
+pub fn es256_signed(key: &[u8; 64], message: &[u8], signature: &[u8; 64]) -> bool
+    ensures exact { result ≡ p256_spec.verify key.now message.now signature.now }
+{
+    verify_p256(key, message, signature)
+}""",
+        ("numbers", "sha256"),
+        ghosts=("use Rattle.stack_p256.specs as p256_spec",),
+    ),
+    "passkey": Library(
+        "Check a passkey login on the server",
+        "use stack_passkey::{Login, Policy as PasskeyPolicy, decode_cose_key, verify as verify_passkey};",
+        """/// Check a passkey login. `key` is the public key from registration, in its COSE form. `challenge` is the
+/// random bytes that you sent for this login. Accept them once. `stored_count` is the sign count from the last
+/// login. After a login, store the new one. Whose key this is, and the registration, are left to you.
+#[total]
+pub fn passkey_login(
+    key: &[u8], rp_id: &[u8], origin: &[u8], challenge: &[u8], stored_count: u32, authenticator_data: &[u8],
+    client_data: &[u8], signature: &[u8],
+) -> Option<Login>
+    ensures verified { (login : passkey_types.Login) → result ≡ Some login → login.user_verified ≡ true }
+    ensures counted {
+        (login : passkey_types.Login) → result ≡ Some login → passkey_spec.Counted stored_count login.sign_count
+    }
+    ensures accepted {
+        (login : passkey_types.Login) → result ≡ Some login
+            → (public : passkey_types.PublicKey) × (policy : passkey_types.Policy)
+                × (key.now ≡ passkey_spec.cose_of public) × (policy.rp_id ≡ rp_id) × (policy.origin ≡ origin)
+                × passkey_spec.Accepted public policy challenge.now stored_count authenticator_data.now
+                    client_data.now signature.now
+    }
+{
+    let Some(public) = decode_cose_key(key) else { return None; };
+    let policy = PasskeyPolicy::new(rp_id, origin);
+    match verify_passkey(&public, &policy, challenge, stored_count, authenticator_data, client_data, signature) {
+        Ok(login) => Some(login),
+        Err(_) => None,
+    }
+}""",
+        ("ed25519", "json", "jws", "jwt", "p256", "sha256"),
+        ghosts=("use Rattle.stack_passkey.specs as passkey_spec",
+                "use Rattle.stack_passkey.types as passkey_types"),
     ),
     "phc": Library(
         "Make and check the Argon2id strings of stored passwords",
