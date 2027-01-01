@@ -28,6 +28,12 @@ EXAMPLES = {
     let unread = packet[0];
     let accepted = read_packet(&packet_key, &packet_nonce, &[1u8], &mut packet, &packet_tag);
     if forged || unread != 0xf7 || !accepted || packet[0] != b'h' || packet[1] != b'i'"""),
+    "aesgcm": ("read_record", """let record_tag = [0x30u8, 0x39, 0xaf, 0x61, 0x6c, 0x55, 0xa0, 0xef, 0x31, 0x0a, 0xc6, 0x0c, 0x18, 0x4e, 0x65, 0x1e];
+    let mut record = [0xa6u8, 0xce];
+    let record_forged = read_record(&[0u8; 32], &[0u8; 12], &[2u8], &mut record, &record_tag);
+    let record_unread = record[0];
+    let record_read = read_record(&[0u8; 32], &[0u8; 12], &[1u8], &mut record, &record_tag);
+    if record_forged || record_unread != 0xa6 || !record_read || record[0] != b'h' || record[1] != b'i'"""),
     "age": ("age_header", """// A key and a header from the age test suite. The file key is "YELLOW SUBMARINE".
     let identity_text = b"AGE-SECRET-KEY-1EGTZVFFV20835NWYV6270LXYVK2VKNX2MMDKWYKLMGR48UAWX40Q2P2LM0";
     let sealed_file = b"age-encryption.org/v1\\n-> X25519 TEiF0ypqr+bpvcqXNyCVJpL7OuwPdVwPL7KQEbFDOCc\\nhjabGXwSLQ9c3S6Lw2i+S2Tu2fiwQHHslbBN6B41FLE\\n--- WyJp9F/9FOZh7gJdheq2WIJcwHgYc8NIVh3ddwhrcNg\\n";

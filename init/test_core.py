@@ -17,6 +17,7 @@ import rattle_init as init
 # An independent inventory. Do not derive expected edges from the generator.
 EXPECTED_USES = {
     "aead": ["chacha20", "poly1305", "tagcmp"],
+    "aesgcm": ["shamir", "tagcmp"],
     "age": ["aead", "base64", "hkdf", "hmac", "x25519"],
     "agepass": ["aead", "age", "base64", "chacha20", "hkdf", "hmac", "poly1305", "scrypt", "sha256"], "argon2": ["blake2b"],
     "ascii": [], "base32": [], "base64": [], "binary": ["bytes"],

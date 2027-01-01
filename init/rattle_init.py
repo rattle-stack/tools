@@ -97,6 +97,22 @@ pub fn read_packet(key: &[u8; 32], nonce: &[u8; 12], header: &[u8], body: &mut [
         ("chacha20", "poly1305", "tagcmp"),
         ghosts=("use Rattle.stack_aead.specs as aead_spec",),
     ),
+    "aesgcm": Library(
+        "Encrypt and authenticate with AES-GCM, without tables",
+        "use stack_aesgcm::open_256;",
+        """/// Decrypt a received AES-256-GCM record in place, but only if its tag is right. A refused record stays as it was.
+#[total]
+pub fn read_record(key: &[u8; 32], nonce: &[u8; 12], header: &[u8], body: &mut [u8], tag: &[u8; 16]) -> bool
+    ensures authentic {
+        result ≡ true → tag.now ≡ aesgcm_spec.tag (aesgcm_spec.AES-256 key.now) nonce.now header.now body.old
+    }
+    ensures kept { result ≡ false → body.new ≡ body.old }
+{
+    open_256(key, nonce, header, body, tag)
+}""",
+        ("shamir", "tagcmp"),
+        ghosts=("use Rattle.stack_aesgcm.specs as aesgcm_spec",),
+    ),
     "age": Library(
         "Open and write age files",
         "use stack_age::{Header, open_header, parse_identity};",

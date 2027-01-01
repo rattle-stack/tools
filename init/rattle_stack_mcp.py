@@ -56,6 +56,7 @@ def _read(root, name, suffixes, limit=MAX_INPUT):
 # The public directory's tags for bundled Core, so a search such as "packet" finds a reader offline.
 _CORE_TAGS = {
     "aead": "cryptography encryption aead chacha20-poly1305 authentication",
+    "aesgcm": "cryptography encryption aes gcm aes-gcm aes-256-gcm aead authentication",
     "age": "cryptography age file decrypt encrypt encryption identity x25519",
     "agepass": "cryptography age passphrase password encrypt decrypt file",
     "argon2": "cryptography password kdf argon2id key-derivation passphrase rfc9106",

@@ -176,6 +176,7 @@ To add it to a project that you have, name both: `rattle-add enroll passkey`.
 | Library | What it does | Also builds |
 | --- | --- | --- |
 | [aead](https://github.com/rattle-stack/core/tree/v0.16.0/aead) | Encrypt and authenticate with ChaCha20-Poly1305 | chacha20, poly1305, tagcmp |
+| [aesgcm](https://github.com/rattle-stack/core/tree/v0.16.0/aesgcm) | Encrypt and authenticate with AES-GCM, without tables | shamir, tagcmp |
 | [age](https://github.com/rattle-stack/core/tree/v0.16.0/age) | Open and write age files | aead, base64, chacha20, hkdf, hmac, poly1305, sha256, tagcmp, x25519 |
 | [agepass](https://github.com/rattle-stack/core/tree/v0.16.0/agepass) | Lock and open age files with a passphrase | aead, age, base64, chacha20, hkdf, hmac, poly1305, scrypt, sha256, tagcmp, x25519 |
 | [argon2](https://github.com/rattle-stack/core/tree/v0.16.0/argon2) | Turn a password into a key with Argon2id | blake2b |
