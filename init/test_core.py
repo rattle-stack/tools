@@ -21,8 +21,10 @@ EXPECTED_USES = {
     "age": ["aead", "base64", "hkdf", "hmac", "x25519"],
     "agepass": ["aead", "age", "base64", "chacha20", "hkdf", "hmac", "poly1305", "scrypt", "sha256"], "argon2": ["blake2b"],
     "ascii": [], "base32": [], "base64": [], "binary": ["bytes"],
-    "bits": [], "blake2b": [], "blake2s": [], "bytes": [], "calendar": [], "cbor": [], "chacha20": [],
-    "checkpoint": ["base64", "ed25519", "hex", "merkle", "sha256"], "checksum": [], "crc": [],
+    "bits": [], "blake2b": [], "blake2s": [],
+    "botauth": ["ed25519", "httpsig", "json", "jwk", "jws", "jwt", "sha256"], "bytes": [], "calendar": [], "cbor": [], "chacha20": [],
+    "checkpoint": ["base64", "ed25519", "hex", "merkle", "sha256"], "checksum": [],
+    "cose": ["cbor", "ed25519", "p256"], "crc": [], "digest": ["base64", "sha256", "sha512"],
     "ed25519": ["sha512"], "enroll": ["json", "jws", "jwt", "p256", "passkey", "sha256"],
     "frames": ["binary"], "hex": [], "hkdf": ["hmac", "sha256"],
     "hkdf512": ["hmac512", "sha512"], "hmac": ["sha256", "tagcmp"], "hmac512": ["sha512", "tagcmp"],
@@ -52,8 +54,9 @@ def expected_closure(names):
 
 
 def paired(names):
-    """What a new project selects. The starter for enroll also names a type of passkey."""
-    return tuple(key for key in EXPECTED_USES if key in names or key == "passkey" and "enroll" in names)
+    """What a new project selects. The starter for enroll also names a type of passkey, and botauth one of httpsig."""
+    return tuple(key for key in EXPECTED_USES if key in names or key == "passkey" and "enroll" in names
+                 or key == "httpsig" and "botauth" in names)
 
 
 def all_selections():
@@ -144,6 +147,15 @@ class PackageTests(unittest.TestCase):
         self.invoke(init.main, "later")
         self.invoke(add.main, "--project", "later", "enroll")
         self.assertEqual(add.inspect(Path("later"))[1], ("enroll",))
+
+    def test_botauth_brings_httpsig_to_a_new_project_only(self):
+        self.assertIn("direct targets: botauth, httpsig", self.invoke(init.main, "site", "--with", "botauth"))
+        self.assertEqual(add.inspect(Path("site"))[1], ("botauth", "httpsig"))
+        self.assertIn("use stack_httpsig::{Component,", Path("site/src/lib.rt").read_text(encoding="utf-8"))
+        self.assertIn("Component { identifier:", init.LIBRARIES["botauth"].example)
+        self.invoke(init.main, "later")
+        self.invoke(add.main, "--project", "later", "botauth")
+        self.assertEqual(add.inspect(Path("later"))[1], ("botauth",))
 
     def test_static_metadata(self):
         self.assertIn("binary", self.invoke(init.main, "--list"))

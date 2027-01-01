@@ -144,6 +144,12 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(report["example_libraries"], ["enroll", "passkey"])
         self.assertEqual(rattle_lock.check_project(Path("site"))["direct"], ["enroll", "passkey"])
 
+    def test_botauth_brings_httpsig(self):
+        report = self.setup("site", "--with", "botauth")
+        self.assertEqual(report["direct"], ["botauth", "httpsig"])
+        self.assertEqual(report["example_libraries"], ["botauth", "httpsig"])
+        self.assertEqual(rattle_lock.check_project(Path("site"))["direct"], ["botauth", "httpsig"])
+
     def test_every_supported_combination_uses_the_original_scaffold(self):
         self.assertEqual(init.LIBRARIES.keys(), EXPECTED_USES.keys())
         self.assertEqual(setup.EXAMPLES.keys(), EXPECTED_USES.keys())

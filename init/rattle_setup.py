@@ -73,6 +73,40 @@ EXAMPLES = {
     if release[0] != 0xba || release[63] != 0x23"""),
     "blake2s": ("content_id", """let id = content_id(&[b'a', b'b', b'c']);
     if id[0] != 0x50 || id[31] != 0x82"""),
+    "botauth": ("known_bot", r"""// Signed with a public test key. Do not use the key for anything else.
+    let bot_keys = b"{\"keys\":[{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"uPFqLTOJaqEy_OQlSqTcyHHoMviaPpOPJeJX04MGEA8\"}]}";
+    let no_keys = b"{\"keys\":[]}";
+    let bot_agent = b"\"https://search.example\"";
+    let bot_input = b"sig1=(\"@method\" \"@authority\" \"@path\" \"@query\" \"signature-agent\");created=1800000000;expires=1800000300;keyid=\"Myji8XI4L1DUs3iIv0ZdIdjXPdwwhImbSBaI3ZgnlCI\";tag=\"web-bot-auth\"";
+    let bot_signature = b"sig1=:mQZJmpaDEWhN5tWXWbigSlitCuECNOgGrhtebGzWHmBtXa7NSfkpgQanK7T4IKd32rztW/z0RT+p1z1nD9dODA==:";
+    let bot_known = match known_bot(
+        bot_keys, no_keys, b"sig1", bot_agent, bot_input, bot_signature, b"GET", b"/items", b"?page=2", 1800000030,
+    ) {
+        Some(bot) => bot == b"search.example",
+        None => false,
+    };
+    // The same signature for another query.
+    let bot_other_query = known_bot(
+        bot_keys, no_keys, b"sig1", bot_agent, bot_input, bot_signature, b"GET", b"/items", b"?page=3", 1800000030,
+    ).is_some();
+    // Right signatures by the same key: one does not cover the query, one is for the server other.example, and one says
+    // that the sender is prices.example.
+    let bare_bot_input = b"sig1=(\"@method\" \"@authority\" \"@path\" \"signature-agent\");created=1800000000;expires=1800000300;keyid=\"Myji8XI4L1DUs3iIv0ZdIdjXPdwwhImbSBaI3ZgnlCI\";tag=\"web-bot-auth\"";
+    let bare_bot_signature = b"sig1=:Mtm/ZmOnh/9YCYXyrldRLlir3JuLVoQrOkvi7efPT0tWmlkv5QwigV8GyxC22LmdIY6GQOF02cwzpo1FPMJ+Cg==:";
+    let bot_query_open = known_bot(
+        bot_keys, no_keys, b"sig1", bot_agent, bare_bot_input, bare_bot_signature, b"GET", b"/items", b"?page=2",
+        1800000030,
+    ).is_some();
+    let moved_signature = b"sig1=:acNBYgO4Gww3paST8dXxWVKF0HRrN9vX5mWwUZ6wMwmu8FbaEGqBsTizZyRHbI6/Gn2I3R1e5rTXTuc0iFfEBA==:";
+    let bot_moved = known_bot(
+        bot_keys, no_keys, b"sig1", bot_agent, bot_input, moved_signature, b"GET", b"/items", b"?page=2", 1800000030,
+    ).is_some();
+    let claimed_signature = b"sig1=:uz4BdPi6clWr4C/Z+kr0wXBXHNvVHk+qPKBbAFQiy6mCPU1yyKnujVq/OqUQ+HCnoe8G2+ud4n5UBrxG3WsfDg==:";
+    let bot_posed = known_bot(
+        bot_keys, no_keys, b"sig1", b"\"https://prices.example\"", bot_input, claimed_signature, b"GET", b"/items",
+        b"?page=2", 1800000030,
+    ).is_some();
+    if !bot_known || bot_other_query || bot_query_open || bot_moved || bot_posed"""),
     "bytes": ("port", "if port(0x01, 0xbb) != 443"),
     "calendar": ("february_days", "if february_days(2000) != 29 || february_days(1900) != 28 || february_days(2024) != 29"),
     "cbor": ("battery_report", """// The report {"id": 7, "level": 93}.
@@ -102,8 +136,33 @@ EXAMPLES = {
     if !published || entry_published(log_key, b"log.example/one", log_note, b"b", 0, &note_path)"""),
     "checksum": ("trailer_matches", """let zlib_body = [b'a', b'b', b'c'];
     if !trailer_matches(&zlib_body, 0x024d0127) || trailer_matches(&zlib_body, 0x024d0126)"""),
+    "cose": ("signed_order", r"""// Made with a public test key. Do not use the key for anything else.
+    let order_key = [
+        0x6bu8, 0x5b, 0x4e, 0xf2, 0x26, 0xd1, 0x16, 0xd2, 0x83, 0x0e, 0x3b, 0xd1, 0xd5, 0x15, 0xd0, 0xa9,
+        0xe1, 0x78, 0x2e, 0xbe, 0x9b, 0x45, 0xf4, 0xb3, 0x16, 0x8f, 0xba, 0xb4, 0x7f, 0x01, 0xe4, 0x5d,
+    ];
+    let order_message = b"\xd2\x84C\xa1\x012\xa0G2 x teaX@\x0cZ\xe1\xb3\xa3\xcd)\x816D\xdd\xd6\xf8\xf0(\xd1v\x94\xc5\xe5\xdc\xd0~\x7f\xc2@\x09\xe6A\xdaR\x8bY\xa5B4\xd4\x82\xe3\xe6\xbc\x89;\x9evV\x81\xca\x18W<\xe2\xd6\xee\xb5\xb1!Qz\xed\xe8.\xe2\x02";
+    let order_read = match signed_order(&order_key, order_message) {
+        Some(order) => order.len() == 7 && order[0] == b'2' && order[6] == b'a',
+        None => false,
+    };
+    // The same customer signed the same text, but as a refund.
+    let refund_message = b"\xd2\x84C\xa1\x012\xa0G2 x teaX@\xbb\xaa\xbbs\xe0\x9a\xe3\x9d\x88KyH\xfb\x8a\x1fY\xca\xd2q\x95w!\x85\xf1\xd9L\xb6\xdc\x05\xaa/\xd3\xb9\x13|\x0bi\xe6\xd4 s\\q\xb1\xf3\x89\x83+p9\x9d\x07\x0e\x12,9\x03\xbb\xe8\xac\xf5@\x04\x05";
+    if !order_read || signed_order(&order_key, refund_message).is_some()"""),
     "crc": ("record_intact", """let digits = [b'1', b'2', b'3', b'4', b'5', b'6', b'7', b'8', b'9'];
     if !record_intact(&digits, 0xcbf43926) || record_intact(&digits, 0xcbf43927)"""),
+    "digest": ("upload_name", """// The header has both digests of "hello".
+    let upload_digest = b"sha-256=:LPJNul+wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ=:, sha-512=:m3HSJL1i83hdltRq0+o9czGb+8KJDKra4t/3JRlnPKcjI8PZm6XBHXx6zG4UuMXaDEZjR1wuXDre9G9zvN7AQw==:";
+    let upload_named = match upload_name(upload_digest, b"hello") {
+        Some(name) => name[0] == 0x2c && name[31] == 0x24,
+        None => false,
+    };
+    let upload_changed = upload_name(upload_digest, b"hallo").is_some();
+    // The sha-256 is right, and the sha-512 beside it is not.
+    let upload_mixed = upload_name(
+        b"sha-256=:LPJNul+wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ=:, sha-512=:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==:", b"hello",
+    ).is_some();
+    if !upload_named || upload_changed || upload_mixed"""),
     "ed25519": ("sign_note", """let signed = sign_note(&[0u8; 32], &[b'a', b'b', b'c']);
     if signed[0] != 0x88 || signed[63] != 0x08"""),
     "enroll": ("passkey_registration", """// Made with the public test key of the passkey example. Do not use the key for anything else.

@@ -170,8 +170,9 @@ See the [locked build reference](https://github.com/rattle-stack/tools/blob/main
 Repeat `--with` at creation time to include multiple examples. For instance,
 `rattle-init geometry --with linear --with math` creates two examples.
 
-A new project with `enroll` also selects `passkey`, because its starter uses a type from there.
-To add it to a project that you have, name both: `rattle-add enroll passkey`.
+A new project with `enroll` also selects `passkey`, and one with `botauth` also selects `httpsig`, because these
+starters use a type from there. To add one to a project that you have, name both: `rattle-add enroll passkey` or
+`rattle-add botauth httpsig`.
 
 | Library | What it does | Also builds |
 | --- | --- | --- |
@@ -187,13 +188,16 @@ To add it to a project that you have, name both: `rattle-add enroll passkey`.
 | [bits](https://github.com/rattle-stack/core/tree/v0.19.0/bits) | Align addresses and read or write packed bit fields | — |
 | [blake2b](https://github.com/rattle-stack/core/tree/v0.19.0/blake2b) | Hash with BLAKE2b, with or without a key | — |
 | [blake2s](https://github.com/rattle-stack/core/tree/v0.19.0/blake2s) | Hash with BLAKE2s, with or without a key | — |
+| [botauth](https://github.com/rattle-stack/core/tree/v0.19.0/botauth) | Check which bot or agent sent a request, by Web Bot Auth | base64, ed25519, hmac, httpsig, json, jwk, jws, jwt, numbers, p256, sha256, sha512, tagcmp |
 | [bytes](https://github.com/rattle-stack/core/tree/v0.19.0/bytes) | Encode and decode unsigned words in wire order | — |
 | [calendar](https://github.com/rattle-stack/core/tree/v0.19.0/calendar) | Check leap years, month lengths and dates, and count days | — |
 | [cbor](https://github.com/rattle-stack/core/tree/v0.19.0/cbor) | Read and write deterministic CBOR | — |
 | [chacha20](https://github.com/rattle-stack/core/tree/v0.19.0/chacha20) | Encrypt with the ChaCha20 stream cipher, without authentication | — |
 | [checkpoint](https://github.com/rattle-stack/core/tree/v0.19.0/checkpoint) | Check that an entry is in a log with a signed checkpoint | base64, ed25519, hex, merkle, sha256, sha512, tagcmp |
 | [checksum](https://github.com/rattle-stack/core/tree/v0.19.0/checksum) | Compute Adler-32, Fletcher-16 and the Internet checksum | — |
+| [cose](https://github.com/rattle-stack/core/tree/v0.19.0/cose) | Check and make signed CBOR messages in the form COSE_Sign1 | cbor, ed25519, numbers, p256, sha256, sha512 |
 | [crc](https://github.com/rattle-stack/core/tree/v0.19.0/crc) | Compute CRC-32 and CRC-16/CCITT-FALSE, whole or in pieces | — |
+| [digest](https://github.com/rattle-stack/core/tree/v0.19.0/digest) | Check and write the HTTP fields Content-Digest and Repr-Digest | base64, sha256, sha512 |
 | [ed25519](https://github.com/rattle-stack/core/tree/v0.19.0/ed25519) | Sign messages and check signatures with Ed25519 | sha512 |
 | [enroll](https://github.com/rattle-stack/core/tree/v0.19.0/enroll) | Check the registration of a passkey on the server | ed25519, hmac, json, jws, jwt, numbers, p256, passkey, sha256, sha512, tagcmp |
 | [frames](https://github.com/rattle-stack/core/tree/v0.19.0/frames) | Read length-prefixed messages and report split or oversized frames | binary, bytes |

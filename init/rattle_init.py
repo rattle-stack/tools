@@ -269,6 +269,85 @@ pub fn content_id(content: &[u8]) -> [u8; 32]
 }""",
         ghosts=("use Rattle.stack_blake2s.specs as blake2s_spec",),
     ),
+    "botauth": Library(
+        "Check which bot or agent sent a request, by Web Bot Auth",
+        "use stack_botauth::{Directory, Forms, check as check_bot, claim as bot_claim};",
+        """/// Which bot sent this request to `shop.example`: the host `search.example` or `prices.example`, or None. The bot has to
+/// have signed the method, the path and the query too, at most 60 seconds ago. Clocks may differ by 5 seconds.
+///
+/// `search_keys` is what you fetched from `https://search.example/.well-known/http-message-signatures-directory`, and
+/// `prices_keys` the same from the other host. No proof can see where they came from. Give the query with its question
+/// mark, and `?` if there is none. The body is not covered, and the same request passes again until it is too old.
+#[total]
+pub fn known_bot(
+    search_keys: &[u8], prices_keys: &[u8], label: &[u8], signature_agent: &[u8], signature_input: &[u8],
+    signature: &[u8], method: &[u8], path: &[u8], query: &[u8], now: u64,
+) -> Option<&'static [u8]>
+    ensures sent {
+        (bot : _) → result ≡ Some bot
+            → (keys keyid key : List ℕ) × (signed : httpsig_types.Parameters) × (agent : httpsig_types.Component)
+                × (((bot.now ≡ bytes "search.example") × (keys ≡ search_keys.now))
+                    ⊎ ((bot.now ≡ bytes "prices.example") × (keys ≡ prices_keys.now)))
+                × botauth_spec.Accepted bot.now botauth_spec.well_known keys
+                    (record { single = true; origin = true; direct = true }) label.now signature_agent.now
+                    signature_input.now signature.now
+                    (record { identifier = record { now = bytes "\\"@method\\"" }; value = method; required = true }
+                        ∷ record { identifier = record { now = bytes "\\"@authority\\"" };
+                            value = record { now = bytes "shop.example" }; required = true }
+                        ∷ record { identifier = record { now = bytes "\\"@path\\"" }; value = path; required = true }
+                        ∷ record { identifier = record { now = bytes "\\"@query\\"" }; value = query; required = true }
+                        ∷ agent ∷ [])
+                    now 60 5 keyid key signed
+    }
+    ensures covered {
+        result ≢ None
+            → let names = botauth_spec.covered label.now signature_input.now in
+                (httpsig_spec.among (bytes "\\"@method\\"") names ≡ true)
+                    × (httpsig_spec.among (bytes "\\"@authority\\"") names ≡ true)
+                    × (httpsig_spec.among (bytes "\\"@path\\"") names ≡ true)
+                    × (httpsig_spec.among (bytes "\\"@query\\"") names ≡ true)
+    }
+{
+    let forms = Forms { single: true, origin: true, direct: true };
+    let Ok(said) = bot_claim(&forms, label, signature_agent, signature_input) else { return None; };
+    let (bot, keys): (&'static [u8], &[u8]) = if said.host == b"search.example" {
+        (b"search.example", search_keys)
+    } else if said.host == b"prices.example" {
+        (b"prices.example", prices_keys)
+    } else {
+        return None;
+    };
+    let directory = Directory { host: bot, path: b"/.well-known/http-message-signatures-directory", keys };
+    let parts = [
+        Component { identifier: b"\\"@method\\"", value: method, required: true },
+        // The name of this server, and never the Host header of the request.
+        Component { identifier: b"\\"@authority\\"", value: b"shop.example", required: true },
+        Component { identifier: b"\\"@path\\"", value: path, required: true },
+        Component { identifier: b"\\"@query\\"", value: query, required: true },
+        said.agent,
+    ];
+    let mut work = [0u8; 2048];
+    let mut covered = [false; 5];
+    let Ok(visitor) = check_bot(
+        &directory, &forms, label, signature_agent, signature_input, signature, &parts, now, 60, 5, &mut work, &mut covered,
+    ) else { return None; };
+    // The prover has to be told whose keys these are, and what was checked.
+    prove! {
+        ((bot.now ≡ bytes "search.example") × (keys.now ≡ search_keys.now))
+            ⊎ ((bot.now ≡ bytes "prices.example") × (keys.now ≡ prices_keys.now))
+    };
+    prove! {
+        (keyid key : List ℕ)
+            × botauth_spec.Accepted bot.now botauth_spec.well_known keys.now
+                    (record { single = true; origin = true; direct = true }) label.now signature_agent.now
+                    signature_input.now signature.now parts now 60 5 keyid key visitor.parameters
+    };
+    Some(bot)
+}""",
+        ("ed25519", "httpsig", "json", "jwk", "jws", "jwt", "sha256"),
+        ghosts=("from text.TextBytes use bytes", "use Rattle.stack_botauth.specs as botauth_spec",
+                "use Rattle.stack_httpsig.specs as httpsig_spec", "use Rattle.stack_httpsig.types as httpsig_types"),
+    ),
     "bytes": Library(
         "Encode and decode unsigned words in wire order",
         "use stack_bytes::read_be;",
@@ -412,6 +491,46 @@ pub fn trailer_matches(data: &[u8], trailer: u32) -> bool
 }""",
         ghosts=("use Rattle.stack_checksum.specs as checksum_spec",),
     ),
+    "cose": Library(
+        "Check and make signed CBOR messages in the form COSE_Sign1",
+        "use stack_cose::{Context as CoseContext, Form as CoseForm, verify_ed25519 as verify_cose};",
+        """/// The order in a signed COSE message of at most 1000 bytes, or None. The key has to be that of the customer, and the
+/// message has to be signed as an order of this shop: a right signature for another purpose is refused.
+///
+/// The same order passes again. Put a number into it, and remember the numbers that you have seen.
+#[total]
+pub fn signed_order<'a>(customer_key: &[u8; 32], message: &'a [u8]) -> Option<&'a [u8]>
+    ensures signed {
+        (order : _) → result ≡ Some order
+            → (header : List ℕ)
+                × cose_spec.Signed (cose_spec.Ed25519Right customer_key.now) cose_spec.ed25519_numbers cose_types.Tagged
+                    none (bytes "shop.example/v1/order") [] message.now header order.now
+    }
+    ensures refused {
+        result ≡ None → length message.now ≤ 1000 → (header order : List ℕ)
+            → cose_spec.Signed (cose_spec.Ed25519Right customer_key.now) cose_spec.ed25519_numbers cose_types.Tagged
+                none (bytes "shop.example/v1/order") [] message.now header order
+            → ⊥
+    }
+{
+    if message.len() > 1000 {
+        return None;
+    }
+    // Another text for each kind of message, so that none can be taken for another.
+    let context = CoseContext { form: CoseForm::Tagged, external: b"shop.example/v1/order", understood: &[] };
+    let mut work = [0u8; 1100];
+    let Ok(it) = verify_cose(customer_key, message, None, context, &mut work) else { return None; };
+    // The prover has to be told which header was signed.
+    prove! {
+        cose_spec.Signed (cose_spec.Ed25519Right customer_key.now) cose_spec.ed25519_numbers cose_types.Tagged none
+            (bytes "shop.example/v1/order") [] message.now it.protected.text.now it.payload.now
+    };
+    Some(it.payload)
+}""",
+        ("cbor", "ed25519", "p256"),
+        ghosts=("from std.Option use none", "from text.TextBytes use bytes", "use Rattle.stack_cose.specs as cose_spec",
+                "use Rattle.stack_cose.types as cose_types"),
+    ),
     "crc": Library(
         "Compute CRC-32 and CRC-16/CCITT-FALSE, whole or in pieces",
         "use stack_crc::crc32;",
@@ -423,6 +542,32 @@ pub fn record_intact(record: &[u8], stored: u32) -> bool
     crc32(record) == stored
 }""",
         ghosts=("use Rattle.stack_crc.specs as crc_spec",),
+    ),
+    "digest": Library(
+        "Check and write the HTTP fields Content-Digest and Repr-Digest",
+        "use stack_digest::check as check_digest;",
+        """/// The SHA-256 of an upload, as a name to store it under, or None if the upload is not what its header
+/// `Content-Digest` says. Every `sha-256` and `sha-512` in the header has to fit. One with only a `sha-512` is refused.
+///
+/// This finds an upload that was damaged or cut short. It does not say who sent it: whoever changes the body can change
+/// the header too. Limit the length of the body before you call this.
+#[total]
+pub fn upload_name(content_digest: &[u8], body: &[u8]) -> Option<[u8; 32]>
+    ensures fits {
+        (name : List ℕ) → result ≡ Some name
+            → digest_spec.Fits content_digest.now body.now × (digest_spec.given256 content_digest.now ≡ [ name ])
+    }
+    ensures refused {
+        result ≡ None → digest_spec.Fits content_digest.now body.now → digest_spec.given256 content_digest.now ≡ []
+    }
+{
+    match check_digest(content_digest, body) {
+        Ok(digests) => digests.sha256,
+        Err(_) => None,
+    }
+}""",
+        ("base64", "sha256", "sha512"),
+        ghosts=("use Rattle.stack_digest.specs as digest_spec",),
     ),
     "ed25519": Library(
         "Sign messages and check signatures with Ed25519",
@@ -627,8 +772,9 @@ pub fn open_message(
 /// key, it has to cover the method, the authority, the path and the query, and it was made at most 60 seconds ago.
 /// Clocks may differ by 5 seconds.
 ///
-/// Pass the four values that your program will act on, as they stand in the request: the query with its question
-/// mark, and nothing decoded. The body is not covered, and the same request passes again until it is too old. If
+/// For the authority, pass the name of your own server, and never the Host header. Otherwise another site that got a
+/// signed request can send it on to you. Pass the other three as they stand in the request: the query with its
+/// question mark, and nothing decoded. The body is not covered, and the same request passes again until it is too old. If
 /// that matters to you, also cover `content-digest` and compare it with the body, and remember each `nonce`.
 /// None for anything else, and also if the text that was signed is longer than 2048 bytes.
 #[total]
@@ -1350,7 +1496,7 @@ pub fn xwing_receive(seed: &[u8; 32], ciphertext: &[u8; 1120]) -> Option<[u8; 32
 
 # The starter for a library on the left also uses a type of the one on the right, and Rattle code can only name
 # its direct dependencies. So a new project selects both.
-COMPANIONS = {"enroll": "passkey"}
+COMPANIONS = {"botauth": "httpsig", "enroll": "passkey"}
 
 
 def with_companions(libs) -> tuple[str, ...]:

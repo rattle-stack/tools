@@ -144,7 +144,7 @@ rattle-check --dry-run
 
 These commands work offline after installation. `rattle-init` includes `rattle-add`, `rattle-pack`, `rattle-lock` and `rattle-check`. The starter reads a big-endian length from a byte slice. Adding spans updates the build dependencies and prints an import while keeping your source intact.
 
-Use `rattle-init --list` to see all 65 libraries. The root Bazel module pins a [Core source archive](https://github.com/rattle-stack/core/releases/tag/v0.19.0) and its checksum. Bazel builds only the selected targets and their dependencies. For a customized build, `rattle-add --print binary` shows the setup without editing files.
+Use `rattle-init --list` to see all 68 libraries. The root Bazel module pins a [Core source archive](https://github.com/rattle-stack/core/releases/tag/v0.19.0) and its checksum. Bazel builds only the selected targets and their dependencies. For a customized build, `rattle-add --print binary` shows the setup without editing files.
 
 On [Linux with the compiler](init/README.md#check-the-example-on-linux), run `rattle-check` in the trusted project to build it. `rattle-check --json` sends structured results to stdout and Bazel logs to stderr. The [command reference](init/CHECK.md) explains the exit status and optional proof summaries.
 
