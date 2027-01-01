@@ -15,6 +15,9 @@ which numbers are divided: read the code, and use --public-division if they are 
 Optimizing compilers take a constant apart. Keep the marker whole by putting it in a `static` and
 reading it through `core::hint::black_box(&SECRET)`.
 
+With --coverage it also lists the code that no secret reached: the functions in the program that never
+ran, and the branches that always went the same way. Nothing is known about the timing of that code.
+
 Exit code: 0 if nothing was found in any program, 1 if a leak was found, 2 if a program could not be
 tested. 1 wins over 2. With --expect-leak the programs are controls: 0 if every one is caught, 1 if
 one is not, 2 if one could not be tested.
@@ -42,6 +45,8 @@ import tempfile
 import threading
 
 MARKER = b"RATTLESTACK-TIMING-SECRET-BYTES!"
+BRANCH = re.compile(r"(?:bnd )?(?:j(?!mp)\w+|loop\w*)(?:,p[nt])?\s+([0-9a-f]+)\b")
+PANIC = re.compile(r"(?:\b|_)(?:panic|overflow|out_of_bounds)")
 STEP = re.compile(rb"^(I | [SLM]) +([0-9a-f]+),(\d+)$")
 
 MISSING = "the marker is missing: the program does not use it, or the compiler took it apart"
@@ -149,9 +154,11 @@ class Listing:
                 address = int(step[1], 16)
                 self.text[address] = step[2]
                 if re.match(r"i?div[bwlq]?\s", step[2]) and (
-                        not crates or current.lstrip("<").startswith(tuple(crates))) and not any(
+                        covered(current, crates)) and not any(
                         re.fullmatch(name, current) for name in public):
                     self.divisions[address] = current
+        order = list(self.text)
+        self.after = dict(zip(order, order[1:]))
         mains = [address for address, name in self.names if re.fullmatch(entry, name)]
         if len(mains) != 1:
             raise CannotTest(f"{len(mains)} functions match the entry pattern {entry!r}, and there must be one. "
@@ -161,6 +168,57 @@ class Listing:
     def function(self, address: int) -> str:
         inside = [name for start, name in self.names if start <= address]
         return inside[-1] if inside else "unknown code"
+
+    def branches(self, crates: list[str]) -> dict[int, tuple[str, int, int]]:
+        """Each conditional jump in the code under test: its function, where it jumps, and what follows it."""
+        found, starts, current = {}, dict(self.names), ""
+        for address, text in self.text.items():
+            current = starts.get(address, current)
+            if covered(current, crates) and (jump := BRANCH.match(text)) and address in self.after:
+                found[address] = current, int(jump[1], 16), self.after[address]
+        return found
+
+    def panics(self, address: int) -> bool:
+        """Whether the code here runs straight into a panic, as the far side of a bounds check does."""
+        if PANIC.search(self.function(address)):
+            return True
+        for _ in range(40):
+            text = self.text.get(address, "ret")
+            if re.match(r"(?:call|jmp)\b", text) and PANIC.search(text):
+                return True
+            if jump := re.match(r"(?:bnd )?jmp\s+([0-9a-f]+)\b", text):
+                address = int(jump[1], 16)
+            elif (BRANCH.match(text) and not PANIC.search(text)) or re.match(r"(?:repz |bnd )?ret|ud2|hlt|(?:bnd )?jmp", text):
+                return False  # a check of the stack before the panic is no other way out
+            else:
+                address = self.after.get(address, -1)
+        return False
+
+
+def covered(function: str, crates: list[str]) -> bool:
+    return not crates or function.lstrip("<").startswith(tuple(crates))
+
+
+def coverage(listing: Listing, crates: list[str], ran: set[int], sides: set[tuple[int, int]]) -> dict:
+    """The functions and the sides of branches that no run reached. Inlined code counts where it landed."""
+    functions = {name: False for _, name in listing.names if covered(name, crates)}
+    for address in ran & dict(listing.names).keys():
+        if (name := listing.function(address)) in functions:
+            functions[name] = True
+    branches = listing.branches(crates)
+    both, never, one_way = 0, 0, []
+    for address, (function, target, following) in sorted(branches.items()):
+        jumped, fell = (address, target) in sides, (address, following) in sides
+        if jumped and fell:
+            both += 1
+        elif not jumped and not fell:
+            never += 1
+        else:
+            one_way.append({"function": function, "address": f"{address:x}", "instruction": listing.text[address],
+                            "always": "jumped" if jumped else "went on",
+                            "other_side_panics": listing.panics(following if jumped else target)})
+    return {"functions": len(functions), "unreached_functions": sorted(name for name, run in functions.items() if not run),
+            "branches": len(branches), "both_sides": both, "never_ran": never, "one_side": one_way}
 
 
 def trace(path: Path, entry: int, main: int, timeout: float):
@@ -214,9 +272,10 @@ def trace(path: Path, entry: int, main: int, timeout: float):
 
 
 def run(job) -> dict:
-    """One run as a digest. With `places`, also which code ran and which marker bytes were read."""
-    path, entry, main, timeout, places, length = job
+    """One run as a digest, with the code that ran, the sides that `branches` took and the marker bytes read."""
+    path, entry, main, timeout, places, length, branches = job
     digest, count, code, touched, first = hashlib.sha256(), 0, set(), set(), None
+    sides, branch = set(), None
     for kind, address, size in trace(path, entry, main, timeout):
         digest.update(b"%b%x,%d;" % (kind, address, size))
         count += 1
@@ -224,12 +283,16 @@ def run(job) -> dict:
             first = address
         if kind == b"I":
             code.add(address)
+            if branch is not None:
+                sides.add((branch, address - (first - main)))
+            branch = address - (first - main) if address - (first - main) in branches else None
         if kind != b"S":
             for place in places:
                 at = address - (first - main) - place
                 if -size < at < length:
                     touched.update(range(max(at, 0), min(at + size, length)))
-    return {"digest": digest.hexdigest(), "steps": count, "code": code, "touched": touched, "base": first - main}
+    return {"digest": digest.hexdigest(), "steps": count, "code": code, "touched": touched, "base": first - main,
+            "sides": sides}
 
 
 def explain(one: Path, two: Path, listing: Listing, entry: int, base: int, timeout: float) -> dict | None:
@@ -266,9 +329,10 @@ def check(path: Path, options) -> dict:
                 copies[label].write_bytes(data)
                 copies[label].chmod(0o755)
             first, *others = copies
+            branches = frozenset(listing.branches(options.crate)) if options.coverage else frozenset()
 
             def job(label, places=()):
-                return copies[label], elf.entry, listing.main, options.timeout, places, len(options.marker)
+                return copies[label], elf.entry, listing.main, options.timeout, places, len(options.marker), branches
 
             jobs = [job(first, places), job(first), *map(job, others)]
             with ProcessPoolExecutor(options.jobs) as pool:
@@ -293,6 +357,11 @@ def check(path: Path, options) -> dict:
                     if found is None:
                         raise CannotTest("a difference did not appear a second time, so the program is not repeatable")
                     answer["problems"].append({**found, "secret": label, "compared_with": first})
+            if options.coverage:
+                runs = [one, *rest]
+                answer["coverage"] = coverage(listing, options.crate,
+                                              {address - each["base"] for each in runs for address in each["code"]},
+                                              set().union(*(each["sides"] for each in runs)))
             if answer["problems"]:
                 answer["result"] = "leak"
             elif len(one["touched"]) < len(options.marker):
@@ -312,6 +381,18 @@ def sentence(problem: dict) -> str:
     return f"{what} depends on the secret in {at} (secret {problem['secret']!r})"
 
 
+def unreached(name: str, found: dict) -> list[str]:
+    """The coverage as lines of text. Sides that only panic are counted and not listed."""
+    total, missing = found["functions"], found["unreached_functions"]
+    checks = sum(side["other_side_panics"] for side in found["one_side"])
+    lines = [f"{name}: {total - len(missing)} of {total} functions ran, and {found['both_sides']} of {found['branches']} branches "
+             f"went both ways. {checks} went one way and only panic on the other, and {found['never_ran']} never ran"]
+    lines += [f"{name}: never ran: {function}" for function in missing]
+    lines += [f"{name}: always {side['always']}: {side['function']}, at {side['address']}: {side['instruction']}"
+              for side in found["one_side"] if not side["other_side_panics"]]
+    return lines
+
+
 def parse(arguments: list[str] | None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("programs", nargs="+", type=Path, metavar="PROGRAM")
@@ -324,6 +405,8 @@ def parse(arguments: list[str] | None):
     parser.add_argument("--entry", default=r"\w+::main", metavar="REGEX", help="the whole name of the function to start at (default %(default)s)")
     parser.add_argument("--timeout", type=float, default=600, metavar="SECONDS", help="for one run (default %(default)s)")
     parser.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 1), help="runs at the same time (default %(default)s)")
+    parser.add_argument("--coverage", action="store_true",
+                        help="also list the functions and the sides of branches, in the --crate code, that no secret reached")
     parser.add_argument("--json", action="store_true", help="write one JSON object")
     parser.add_argument("--expect-leak", action="store_true", help="require every program to be caught")
     options = parser.parse_args(arguments)
@@ -376,6 +459,8 @@ def main(arguments: list[str] | None = None) -> int:
             print(f"{name}: NOT TESTED: {answer['reason']}", file=sys.stderr)
         for problem in answer.get("problems", []):
             print(f"{name}: {sentence(problem)}", file=sys.stderr)
+        if "coverage" in answer:
+            print("\n".join(unreached(name, answer["coverage"])))
         if options.expect_leak and answer["result"] != "untested":
             print(f"{name}: {'caught' if answer['result'] == 'leak' else 'NOT caught'}")
     return code

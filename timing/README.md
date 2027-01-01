@@ -47,6 +47,22 @@ that they are public, such as a length, name the function with `--public-divisio
 **A branch on a public answer is reported too.** If a function returns "valid" for some secrets and "invalid"
 for others, pick secrets with `--secret` that give the same answer.
 
+## See what the secrets never reached
+
+"No difference" says nothing about code that did not run. Add `--coverage` to list it:
+
+```text
+sealing: 20 of 20 functions ran, and 13 of 240 branches went both ways. 142 went one way and only panic on the other, and 58 never ran
+sealing: always went on: crypto::aead::open_in_place, at 181b3: jb     181bb <crypto::aead::open_in_place+0x2b>
+```
+
+It names the functions in the `--crate` code that never ran and the branches that always went the same way,
+over all secrets together. Branches whose other side only panics, such as bounds checks, are counted and not
+listed. `--json` has those too.
+
+It reads the compiled program, so a function that the compiler inlined counts as part of its caller, and one
+that it left out is not listed. A debug build keeps more of them apart. The exit code stays the same.
+
 ## What it does not show
 
 This is a test, not a proof. It covers the secrets and lengths that ran, in the build that ran. For each

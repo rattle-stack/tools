@@ -164,6 +164,40 @@ class Programs(unittest.TestCase):
         body = READ + "rdtsc\n and $4088, %eax\n lea table(%rip), %rdi\n mov (%rdi,%rax), %rax\n"
         self.untested("not repeatable", self.build(body + "rdtsc\n and $2040, %eax\n mov (%rdi,%rax), %rax\n" * 4))
 
+    def test_coverage(self):
+        # One branch goes both ways in a loop, one always goes on, one guards a panic, and one never runs.
+        body = READ + ('mov $3, %r8\n1: dec %r8\n jnz 1b\n test %r8, %r8\n jnz 2f\n nop\n2: cmp $9, %r8\n ja 3f\n'
+                       ' call "x::used"\n')
+        extra = ('3: nop\n call "core::panicking::panic"\n"x::used": ret\n"x::unused": test %r8, %r8\n jz 4f\n nop\n4: ret\n'
+                 '"y::other": ret\n"core::panicking::panic": ret\n')
+        program = self.build(body, extra=extra)
+        code, answer = self.one("--coverage", "--crate", "x::", program)
+        self.assertEqual((code, answer["result"]), (0, "same"), answer)
+        found = answer["coverage"]
+        self.assertEqual((found["functions"], found["unreached_functions"]), (3, ["x::unused"]))
+        self.assertEqual((found["branches"], found["both_sides"], found["never_ran"]), (4, 1, 1), found)
+        self.assertEqual([(side["always"], side["other_side_panics"]) for side in found["one_side"]],
+                         [("went on", False), ("went on", True)])
+        lines = tool.unreached("program", found)
+        self.assertIn("2 of 3 functions ran, and 1 of 4 branches went both ways. 1 went one way", lines[0])
+        self.assertEqual(len(lines), 3)
+        self.assertNotIn("coverage", self.one(program)[1])
+
+    def test_sides_that_only_panic(self):
+        for far, panics in (('jmp "core::slice::out_of_bounds"', True), ('jmp 4f\n4: call "core::panicking::panic"', True),
+                            ('cmp %r15, %rsp\n jl "_overflow"\n call "core::panicking::panic"', True),
+                            ('test %r8, %r8\n jz 4f\n4: call "core::panicking::panic"', False),
+                            ('ret\n call "core::panicking::panic"', False), ('call "x::used"', False)):
+            program = self.build(READ + "xor %r8, %r8\n test %r8, %r8\n jnz 3f\n", extra=f'3: {far}\n ret\n' + "".join(
+                f'"{name}": ret\n' for name in ("core::slice::out_of_bounds", "core::panicking::panic", "_overflow", "x::used")))
+            sides = self.one("--coverage", program)[1]["coverage"]["one_side"]
+            self.assertEqual([side["other_side_panics"] for side in sides], [panics], far)
+
+    def test_coverage_counts_every_secret(self):
+        # Zeros jump and the other secrets go on, so together they reach both sides.
+        code, answer = self.one("--coverage", self.build(READ + "test %rax, %rax\n jz 1f\n nop\n1:\n"))
+        self.assertEqual((code, answer["coverage"]["both_sides"], answer["coverage"]["one_side"]), (1, 1, []))
+
     def test_dynamic_program(self):
         if Path("/bin/true").exists():
             self.untested("dynamically linked", "--marker", "/lib64/ld-linux", "/bin/true")
