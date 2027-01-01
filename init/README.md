@@ -174,6 +174,9 @@ A new project with `enroll` also selects `passkey`, and one with `botauth` also 
 starters use a type from there. To add one to a project that you have, name both: `rattle-add enroll passkey` or
 `rattle-add botauth httpsig`.
 
+In the same way `p256sign` brings `p256`, `webpush` brings `p256sign` and `p256`, and `p256dh` brings `hkdf`,
+`p256sign` and `p256`. `p256ct` is a building block of these. To sign or to agree on a key, take the others.
+
 | Library | What it does | Also builds |
 | --- | --- | --- |
 | [aead](https://github.com/rattle-stack/core/tree/v0.20.0/aead) | Encrypt and authenticate with ChaCha20-Poly1305 | chacha20, poly1305, tagcmp |
@@ -223,6 +226,9 @@ starters use a type from there. To add one to a project that you have, name both
 | [numbers](https://github.com/rattle-stack/core/tree/v0.20.0/numbers) | Compute gcd and lcm, and import lemmas about them | — |
 | [otp](https://github.com/rattle-stack/core/tree/v0.20.0/otp) | Make and check the login codes of authenticator apps | hmac, sha256, tagcmp |
 | [p256](https://github.com/rattle-stack/core/tree/v0.20.0/p256) | Check ECDSA P-256 signatures | numbers, sha256 |
+| [p256ct](https://github.com/rattle-stack/core/tree/v0.20.0/p256ct) | Multiply points of P-256 by a secret number, a building block for p256dh and p256sign | numbers, p256, sha256 |
+| [p256dh](https://github.com/rattle-stack/core/tree/v0.20.0/p256dh) | Agree on a shared secret with P-256 | hmac, numbers, p256, p256ct, p256sign, sha256, tagcmp |
+| [p256sign](https://github.com/rattle-stack/core/tree/v0.20.0/p256sign) | Sign with ECDSA P-256, and make the public key of a secret | hmac, numbers, p256, p256ct, sha256, tagcmp |
 | [paseto](https://github.com/rattle-stack/core/tree/v0.20.0/paseto) | Make and check PASETO version 4 tokens | blake2b, chacha20, ed25519, hmac, jws, numbers, p256, sha256, sha512, tagcmp |
 | [passkey](https://github.com/rattle-stack/core/tree/v0.20.0/passkey) | Check a passkey login on the server | ed25519, hmac, json, jws, jwt, numbers, p256, sha256, sha512, tagcmp |
 | [phc](https://github.com/rattle-stack/core/tree/v0.20.0/phc) | Make and check the Argon2id strings of stored passwords | argon2, blake2b, tagcmp |
@@ -242,6 +248,7 @@ starters use a type from there. To add one to a project that you have, name both
 | [text](https://github.com/rattle-stack/core/tree/v0.20.0/text) | Search bounded fields, match a prefix or decode one UTF-8 scalar | — |
 | [varint](https://github.com/rattle-stack/core/tree/v0.20.0/varint) | Read and write LEB128 variable-length integers | — |
 | [webhook](https://github.com/rattle-stack/core/tree/v0.20.0/webhook) | Check signed webhooks from GitHub, Stripe and Standard Webhooks | ascii, base64, hex, hmac, sha256, tagcmp |
+| [webpush](https://github.com/rattle-stack/core/tree/v0.20.0/webpush) | Encrypt Web Push notifications, and sign their VAPID tokens | aesgcm, ed25519, hkdf, hmac, json, jws, jwt, numbers, p256, p256ct, p256dh, p256sign, sha256, sha512, shamir, tagcmp |
 | [x25519](https://github.com/rattle-stack/core/tree/v0.20.0/x25519) | Agree on a shared secret with X25519 | — |
 | [xwing](https://github.com/rattle-stack/core/tree/v0.20.0/xwing) | Agree on a shared secret with X25519 and ML-KEM-768 together | mlkem, sha3, tagcmp, x25519 |
 

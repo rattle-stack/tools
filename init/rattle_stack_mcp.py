@@ -102,6 +102,9 @@ _CORE_TAGS = {
     "numbers": "gcd lcm number-theory arithmetic",
     "otp": "cryptography totp hotp login code 2fa authenticator one-time",
     "p256": "cryptography signature verify ecdsa es256 secp256r1 nist-p256",
+    "p256ct": "cryptography elliptic-curve scalar-multiplication p256 secp256r1 nist-p256",
+    "p256dh": "cryptography key-exchange key-agreement diffie-hellman ecdh p256 secp256r1 nist-p256",
+    "p256sign": "cryptography signature sign signing ecdsa es256 p256 secp256r1 nist-p256 rfc6979",
     "paseto": "cryptography token paseto login session verify signing encryption authentication ed25519 v4",
     "passkey": "cryptography passkey webauthn login authentication fido2 assertion",
     "phc": "cryptography password hash login argon2id storage",
@@ -121,6 +124,7 @@ _CORE_TAGS = {
     "text": "parsing delimiter bytes prefix search utf8 unicode",
     "varint": "encoding leb128 varint integers protobuf wasm",
     "webhook": "cryptography webhook github stripe signature verify hmac http authentication",
+    "webpush": "cryptography web-push push notification vapid browser encryption http rfc8291 rfc8292",
     "x25519": "cryptography key-exchange diffie-hellman curve25519",
     "xwing": "cryptography kem key-exchange post-quantum hybrid x-wing x25519 ml-kem encapsulation",
 }

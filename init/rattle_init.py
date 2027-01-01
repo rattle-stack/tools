@@ -80,6 +80,8 @@ class Library(NamedTuple):
     example: str
     uses: tuple[str, ...] = ()
     ghosts: tuple[str, ...] = ()
+    # Imports of what the automatic tactic has to know besides, for the contract of the starter.
+    rules: tuple[str, ...] = ()
 
 
 LIBRARIES = {
@@ -1115,6 +1117,128 @@ pub fn es256_signed(key: &[u8; 64], message: &[u8], signature: &[u8; 64]) -> boo
         ("numbers", "sha256"),
         ghosts=("use Rattle.stack_p256.specs as p256_spec",),
     ),
+    "p256ct": Library(
+        "Multiply points of P-256 by a secret number, a building block for p256dh and p256sign",
+        "use stack_p256ct::{in_range as p256_in_range, read_number as read_p256_number};",
+        """/// Can these 32 random bytes be a secret key of P-256? They have to stand for a number from 1 to n - 1, the highest
+/// byte first. If not, draw 32 new ones, and do not change or reduce these. This sees only the range, and not whether
+/// the bytes are random.
+///
+/// `stack_p256ct` is a building block, and most programs should not call it. To sign take `stack_p256sign`, and to agree
+/// on a key `stack_p256dh`. Both look at the range themselves.
+#[total]
+pub fn usable_secret(random: &[u8; 32]) -> bool
+    ensures exact { result ≡ p256ct_spec.in_range (p256ct_spec.number random.now) }
+{
+    p256_in_range(&read_p256_number(random, 0))
+}""",
+        ("p256",),
+        ghosts=("use Rattle.stack_p256ct.specs as p256ct_spec",),
+    ),
+    "p256dh": Library(
+        "Agree on a shared secret with P-256",
+        "use stack_p256dh::shared_secret as p256_shared_secret;",
+        """/// The two keys of one end of a connection, from a key exchange on P-256: the first for what it sends, and the second
+/// for what it receives. Both ends call this, each with its own secret and the public key of the other. What one end
+/// sends with is then what the other receives with.
+///
+/// For each connection, each end draws 32 new random bytes as its secret, sends the other its public key, which
+/// `stack_p256sign::public_key` makes, and then forgets the secret. The same two secrets give the same keys again, and
+/// then a nonce that starts again at 0 is used twice.
+///
+/// This does not say who is at the other end: somebody in the middle can exchange keys with both. Make sure that
+/// `their_key` belongs to the right one, by a signature for example, before you send anything that matters. If the
+/// result is None, stop. Your own key as `their_key` gives None too, because both directions would then have one key.
+#[total]
+pub fn session_keys(my_secret: &[u8; 32], their_key: &[u8; 64]) -> Option<([u8; 32], [u8; 32])>
+    ensures keys {
+        (sends receives : List ℕ) → result ≡ Some (sends, receives)
+            → (my_key shared : List ℕ) × (p256sign_spec.public_key my_secret.now ≡ Some my_key)
+                × (p256dh_spec.shared_secret my_secret.now their_key.now ≡ Some shared)
+                × (sends ≡ hkdf_spec.expand (hkdf_spec.extract [] shared)
+                    (bytes "shop.example chat v1" ++ my_key ++ their_key.now) 32)
+                × (receives ≡ hkdf_spec.expand (hkdf_spec.extract [] shared)
+                    (bytes "shop.example chat v1" ++ their_key.now ++ my_key) 32)
+    }
+    ensures other_end {
+        (sends receives my_key their_secret : List ℕ) → result ≡ Some (sends, receives)
+            → p256sign_spec.public_key my_secret.now ≡ Some my_key
+            → p256sign_spec.public_key their_secret ≡ Some their_key.now
+            → (shared : List ℕ) × (p256dh_spec.shared_secret their_secret my_key ≡ Some shared)
+                × (receives ≡ hkdf_spec.expand (hkdf_spec.extract [] shared)
+                    (bytes "shop.example chat v1" ++ their_key.now ++ my_key) 32)
+                × (sends ≡ hkdf_spec.expand (hkdf_spec.extract [] shared)
+                    (bytes "shop.example chat v1" ++ my_key ++ their_key.now) 32)
+    }
+    ensures not_own { result ≢ None → p256sign_spec.public_key my_secret.now ≢ Some their_key.now }
+    ensures refused {
+        result ≡ None → (p256sign_spec.public_key my_secret.now ≡ None)
+            ⊎ (p256sign_spec.public_key my_secret.now ≡ Some their_key.now)
+            ⊎ (p256dh_spec.shared_secret my_secret.now their_key.now ≡ None)
+    }
+{
+    let Some(my_key) = stack_p256sign::public_key(my_secret) else { return None; };
+    if my_key == *their_key {
+        return None;
+    }
+    // The shared secret is not a key. Only what HKDF makes of it is used.
+    let Some(shared) = p256_shared_secret(my_secret, their_key) else { return None; };
+    let prk = stack_hkdf::extract(&[], &shared);
+    // The name of the protocol, the key of the end that sends, and the key of the end that receives. Put the name of
+    // your own protocol here and in the contract.
+    let mut info = [0u8; 148];
+    info[..20].copy_from_slice(b"shop.example chat v1");
+    info[20..84].copy_from_slice(&my_key);
+    info[84..].copy_from_slice(their_key);
+    prove! { info ≡ bytes "shop.example chat v1" ++ my_key ++ their_key.now };
+    let mut sends = [0u8; 32];
+    stack_hkdf::expand(&prk, &info, &mut sends);
+    info[20..84].copy_from_slice(their_key);
+    info[84..].copy_from_slice(&my_key);
+    prove! { info ≡ bytes "shop.example chat v1" ++ their_key.now ++ my_key };
+    let mut receives = [0u8; 32];
+    stack_hkdf::expand(&prk, &info, &mut receives);
+    Some((sends, receives))
+}""",
+        ("p256", "p256ct", "p256sign"),
+        ghosts=("from text.TextBytes use bytes", "use Rattle.stack_hkdf.specs as hkdf_spec",
+                "use Rattle.stack_p256dh.specs as p256dh_spec", "use Rattle.stack_p256sign.specs as p256sign_spec"),
+        rules=("from Rattle.core.specs.Lemmas.Auto use with_elements",
+               "from Rattle.stack_p256dh.specs.Lemmas.Agreement use same-secret"),
+    ),
+    "p256sign": Library(
+        "Sign with ECDSA P-256, and make the public key of a secret",
+        "use stack_p256sign::sign as sign_p256;",
+        """/// Sign a receipt with ECDSA on P-256 and SHA-256, which is ES256. `stored_key` is the public key that you stored when
+/// you made the secret from random bytes. The signature is checked with it before you get it.
+///
+/// If the result is None, send nothing. A signature with a computing fault in it can give the secret away. A proof
+/// cannot see such a fault, so keep the check, also where the prover would let you take it out.
+///
+/// The secret signs receipts and nothing else. Otherwise somebody can get another text signed that reads as a receipt.
+/// A signature is r and then s, and (r, n - s) is right too, so do not use one as an identifier.
+#[total]
+pub fn signed_receipt(secret: &[u8; 32], stored_key: &[u8; 64], receipt: &[u8]) -> Option<[u8; 64]>
+    ensures checked {
+        (signature : List ℕ) → result ≡ Some signature
+            → (p256_spec.verify stored_key.now receipt.now signature ≡ true)
+                × (p256sign_spec.sign secret.now receipt.now ≡ Some signature)
+    }
+    ensures refused {
+        result ≡ None → p256sign_spec.public_key secret.now ≡ Some stored_key.now
+            → p256sign_spec.sign secret.now receipt.now ≡ None
+    }
+{
+    let Some(signature) = sign_p256(secret, receipt) else { return None; };
+    if !verify_p256(stored_key, receipt, &signature) {
+        return None;
+    }
+    Some(signature)
+}""",
+        ("hmac", "p256", "p256ct", "sha256"),
+        ghosts=("use Rattle.stack_p256.specs as p256_spec", "use Rattle.stack_p256sign.specs as p256sign_spec"),
+        rules=("from Rattle.stack_p256sign.specs.Lemmas.Accepted use accepted",),
+    ),
     "paseto": Library(
         "Make and check PASETO version 4 tokens",
         "use stack_paseto::{PublicKey as PasetoKey, verify_public as verify_paseto};",
@@ -1433,6 +1557,91 @@ pub fn github_signed(secret: &[u8], header: &[u8], body: &[u8]) -> bool
         ("ascii", "base64", "hex", "hmac", "sha256", "tagcmp"),
         ghosts=("use Rattle.stack_webhook.specs as webhook_spec",),
     ),
+    "webpush": Library(
+        "Encrypt Web Push notifications, and sign their VAPID tokens",
+        "use stack_webpush::{Fresh, Subscription, origin as push_origin, seal as seal_push, vapid as push_field};",
+        """/// The request for a notification of at most 512 bytes: an array that starts with the value of the field
+/// `Authorization`, the length of that value, and the body. The body is encrypted to the browser, and it is always 615
+/// bytes long, whatever the text is. The token in the field is good for 12 hours.
+///
+/// `endpoint`, `browser_key` and `auth` are what the browser gave you: the URL, `p256dh` and `auth`, the last two decoded
+/// from base64url. `now` is in seconds since 1970. `new_secret` and `new_salt` are random bytes that you draw for this
+/// message alone and never use again. `signing_secret` is another one, which you keep: it signs these tokens and nothing
+/// else, and the browser subscribed with its public key.
+///
+/// The endpoint comes from a stranger. So only the push services that are named below are taken, and not every browser
+/// uses one of them. If you add one, compare the whole origin. Before you write the URL into a request yourself, refuse
+/// one with a byte below 33 or above 126. Send a POST over HTTPS with `Content-Encoding: aes128gcm` and a `TTL`, and do
+/// not follow redirects. If the result is None, send nothing.
+#[total]
+pub fn push_request(
+    signing_secret: &[u8; 32], endpoint: &[u8], browser_key: &[u8; 65], auth: &[u8; 16], new_secret: &[u8; 32],
+    new_salt: &[u8; 16], text: &[u8], now: u64,
+) -> Option<([u8; 1589], usize, [u8; 615])>
+    ensures readable {
+        (field : List ℕ) (size : ℕ) (body secret key : List ℕ) → result ≡ Some (field, size, body)
+            → p256sign_spec.public_key secret ≡ Some key → browser_key.now ≡ webpush_spec.point key
+            → webpush_spec.opened secret auth.now body ≡ Some text.now
+    }
+    ensures made {
+        (field : List ℕ) (size : ℕ) (body : List ℕ) → result ≡ Some (field, size, body)
+            → webpush_spec.sealed new_secret.now new_salt.now browser_key.now auth.now text.now (512 - length text.now)
+                ≡ Some body
+    }
+    ensures signed {
+        (field : List ℕ) (size : ℕ) (body : List ℕ) → result ≡ Some (field, size, body)
+            → (size ≤ 1589) × webpush_spec.authorization signing_secret.now
+                    (webpush_spec.claims_of (webpush_spec.origin_of endpoint.now) (now + 43200)
+                        (bytes "mailto:push@shop.example"))
+                ≡ Some (take size field)
+    }
+    ensures known {
+        result ≢ None
+            → (webpush_spec.origin_of endpoint.now ≡ bytes "https://fcm.googleapis.com")
+                ⊎ (webpush_spec.origin_of endpoint.now ≡ bytes "https://updates.push.services.mozilla.com")
+                ⊎ (webpush_spec.origin_of endpoint.now ≡ bytes "https://web.push.apple.com")
+    }
+    ensures refused {
+        result ≡ None
+            → (512 < length text.now) ⊎ (99999956799 < now) ⊎ (webpush_spec.origin_right endpoint.now ≡ false)
+                ⊎ ((webpush_spec.origin_of endpoint.now ≢ bytes "https://fcm.googleapis.com")
+                    × (webpush_spec.origin_of endpoint.now ≢ bytes "https://updates.push.services.mozilla.com")
+                    × (webpush_spec.origin_of endpoint.now ≢ bytes "https://web.push.apple.com"))
+                ⊎ ((why : webpush_types.Refusal) × webpush_spec.BecauseVapid why signing_secret.now endpoint.now
+                    (bytes "mailto:push@shop.example") now (now + 43200) 1589)
+                ⊎ ((why : webpush_types.Refusal) × webpush_spec.BecauseSeal why new_secret.now browser_key.now
+                    (length text.now) (512 - length text.now) 615)
+    }
+{
+    // A time above this is in milliseconds.
+    if text.len() > 512 || now > 99999956799 {
+        return None;
+    }
+    let Some(service) = push_origin(endpoint) else { return None; };
+    if service != b"https://fcm.googleapis.com" && service != b"https://updates.push.services.mozilla.com"
+        && service != b"https://web.push.apple.com" {
+        return None;
+    }
+    let mut field = [0u8; 1589];
+    // The address at which the push service can reach you. Put your own here and in the contract.
+    let Ok(size) = push_field(signing_secret, endpoint, b"mailto:push@shop.example", now, now + 43200, &mut field)
+    else { return None; };
+    let browser = Subscription { public_key: browser_key, auth_secret: auth };
+    let fresh = Fresh { secret: *new_secret, salt: *new_salt };
+    let mut body = [0u8; 615];
+    let Ok(all) = seal_push(&browser, fresh, text, 512 - text.len(), &mut body) else { return None; };
+    prove! { all ≡ 615 };
+    prove! { take all body ≡ body };
+    Some((field, size, body))
+}""",
+        ("aesgcm", "hkdf", "hmac", "json", "jws", "jwt", "p256", "p256ct", "p256dh", "p256sign", "sha256", "shamir"),
+        ghosts=("from native.List use take", "from text.TextBytes use bytes",
+                "use Rattle.stack_p256sign.specs as p256sign_spec", "use Rattle.stack_webpush.specs as webpush_spec",
+                "use Rattle.stack_webpush.types as webpush_types"),
+        rules=("from Rattle.core.specs.Lemmas.Auto use with_elements",
+               "from Rattle.stack_webpush.specs.Lemmas.Messages use open-seal",
+               "from native.List use take_of_length-le"),
+    ),
     "x25519": Library(
         "Agree on a shared secret with X25519",
         "use stack_x25519::x25519_base;",
@@ -1494,13 +1703,21 @@ pub fn xwing_receive(seed: &[u8; 32], ciphertext: &[u8; 1120]) -> Option<[u8; 32
 }
 
 
-# The starter for a library on the left also uses a type of the one on the right, and Rattle code can only name
-# its direct dependencies. So a new project selects both.
-COMPANIONS = {"botauth": "httpsig", "enroll": "passkey"}
+# The starter for a library on the left also uses the ones on the right, and Rattle code can only name its direct
+# dependencies. So a new project selects them all.
+COMPANIONS = {"botauth": ("httpsig",), "enroll": ("passkey",), "p256dh": ("hkdf", "p256sign"), "p256sign": ("p256",),
+              "webpush": ("p256sign",)}
 
 
 def with_companions(libs) -> tuple[str, ...]:
-    return tuple(sorted({*libs, *(COMPANIONS[lib] for lib in libs if lib in COMPANIONS)}))
+    selected = set()
+    pending = list(libs)
+    while pending:
+        lib = pending.pop()
+        if lib not in selected:
+            selected.add(lib)
+            pending.extend(COMPANIONS.get(lib, ()))
+    return tuple(sorted(selected))
 
 
 def label(lib: str) -> str:
@@ -1606,6 +1823,20 @@ def _starter(libs: tuple[str, ...]) -> str:
     return f"{imports}\n\n{examples}\n"
 
 
+def _proofs(libs: tuple[str, ...]) -> str:
+    rules = []
+    for lib in libs:
+        rules.extend(rule for rule in LIBRARIES[lib].rules if rule not in rules)
+    if not rules:
+        return _PROOFS
+    header = _PROOFS.split("\n\n")[0]
+    names = ", ".join(["auto", *(rule.split(" use ")[1] for rule in rules)])
+    imports = "\n".join(["from Rattle.core.specs.Lemmas.Auto use auto", *rules])
+    return (f"{header}\n\n{imports}\n\n"
+            "-- The automatic tactic, and what the contracts of the starter need besides.\n"
+            f"pub ruleset default_tactic = ({names})\n")
+
+
 def _name(value: str) -> str:
     if not re.fullmatch(r"[a-z](?:[a-z0-9_]*[a-z0-9])?", value):
         raise argparse.ArgumentTypeError(
@@ -1650,6 +1881,7 @@ for source locations and the terminal for proof details.
 """
     description = """The `identity` function in [src/lib.rt](src/lib.rt) promises to return
 its input for every `u16` value. The `preserved` clause states that promise."""
+    lemmas = " and the lemmas that these contracts need" if any(LIBRARIES[lib].rules for lib in libs) else ""
     example = """To see a failed proof, change only the body of `identity` to `0` and rebuild.
 Look for `returns-clause-preserved` in the output. Restore `value` and
 run the build again. A successful build should exit with status 0."""
@@ -1670,7 +1902,7 @@ run the build again. A successful build should exit with status 0."""
 
 {description}
 
-[proofs/Lib.antt](proofs/Lib.antt) selects the automatic AnTT tactic.
+[proofs/Lib.antt](proofs/Lib.antt) selects the automatic AnTT tactic{lemmas}.
 
 ## Check the library
 
@@ -1750,7 +1982,7 @@ def _files(name: str, command: str, vscode: bool, libs: tuple[str, ...] = ()) ->
         "BUILD.bazel": _build(name, libs),
         "rattle.lock": _lock_text(name, libs),
         "src/lib.rt": _starter(libs),
-        "proofs/Lib.antt": _PROOFS,
+        "proofs/Lib.antt": _proofs(libs),
         ".gitignore": "/bazel-*\n",
         "README.md": _readme(name, command, vscode, libs),
         "AGENTS.md": _agents(name),

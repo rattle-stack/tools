@@ -35,12 +35,15 @@ EXPECTED_USES = {
     "merkle": ["sha256", "tagcmp"], "minisig": ["base64", "blake2b", "ed25519", "scrypt", "tagcmp"],
     "mldsa": ["sha3"],
     "mlkem": ["sha3", "tagcmp"], "numbers": [], "otp": ["hmac", "sha256"],
-    "p256": ["numbers", "sha256"], "paseto": ["blake2b", "chacha20", "ed25519", "jws", "tagcmp"],
+    "p256": ["numbers", "sha256"], "p256ct": ["p256"], "p256dh": ["p256", "p256ct", "p256sign"],
+    "p256sign": ["hmac", "p256", "p256ct", "sha256"], "paseto": ["blake2b", "chacha20", "ed25519", "jws", "tagcmp"],
     "passkey": ["ed25519", "json", "jws", "jwt", "p256", "sha256"],
     "phc": ["argon2", "blake2b", "tagcmp"], "poly1305": [], "queue": [], "rle": [], "scrypt": ["hmac", "sha256"], "sha256": [], "sha3": [], "sha512": [], "shamir": [], "siphash": [], "slip": [], "spans": [],
     "sshsig": ["base64", "ed25519", "sha256", "sha512"],
     "tagcmp": [], "text": [], "varint": [],
-    "webhook": ["ascii", "base64", "hex", "hmac", "sha256", "tagcmp"], "x25519": [], "xwing": ["mlkem", "sha3", "x25519"],
+    "webhook": ["ascii", "base64", "hex", "hmac", "sha256", "tagcmp"],
+    "webpush": ["aesgcm", "hkdf", "hmac", "json", "jws", "jwt", "p256", "p256ct", "p256dh", "p256sign", "sha256", "shamir"],
+    "x25519": [], "xwing": ["mlkem", "sha3", "x25519"],
 }
 
 
@@ -54,9 +57,12 @@ def expected_closure(names):
 
 
 def paired(names):
-    """What a new project selects. The starter for enroll also names a type of passkey, and botauth one of httpsig."""
+    """What a new project selects. The starter for enroll also names a type of passkey, and botauth one of httpsig. Those
+    for p256dh and webpush call or name p256sign, whose starter calls p256, and p256dh calls hkdf."""
+    signs = not {"p256dh", "p256sign", "webpush"}.isdisjoint(names)
     return tuple(key for key in EXPECTED_USES if key in names or key == "passkey" and "enroll" in names
-                 or key == "httpsig" and "botauth" in names)
+                 or key == "httpsig" and "botauth" in names or key == "hkdf" and "p256dh" in names
+                 or key in ("p256", "p256sign") and signs)
 
 
 def all_selections():
@@ -156,6 +162,29 @@ class PackageTests(unittest.TestCase):
         self.invoke(init.main, "later")
         self.invoke(add.main, "--project", "later", "botauth")
         self.assertEqual(add.inspect(Path("later"))[1], ("botauth",))
+
+    def test_p256_starters_bring_what_they_call(self):
+        for key, direct in (("p256ct", ("p256ct",)), ("p256sign", ("p256", "p256sign")),
+                            ("p256dh", ("hkdf", "p256", "p256dh", "p256sign")),
+                            ("webpush", ("p256", "p256sign", "webpush"))):
+            self.invoke(init.main, f"site_{key}", "--with", key)
+            self.assertEqual(add.inspect(Path(f"site_{key}"))[1], direct)
+        self.invoke(init.main, "later")
+        self.invoke(add.main, "--project", "later", "p256dh")
+        self.assertEqual(add.inspect(Path("later"))[1], ("p256dh",))
+
+    def test_lemmas_join_the_automatic_tactic(self):
+        self.invoke(init.main, "plain", "--with", "p256")
+        self.assertEqual(Path("plain/proofs/Lib.antt").read_text(encoding="utf-8"), init._PROOFS)
+        self.assertIn("selects the automatic AnTT tactic.", Path("plain/README.md").read_text(encoding="utf-8"))
+        self.invoke(init.main, "push", "--with", "webpush", "--with", "p256dh")
+        proofs = Path("push/proofs/Lib.antt").read_text(encoding="utf-8")
+        self.assertTrue(proofs.startswith(init._PROOFS.split("\n\n")[0] + "\n\n"))
+        # Two starters need this one, and it is imported once.
+        self.assertEqual(proofs.count("from Rattle.core.specs.Lemmas.Auto use with_elements\n"), 1)
+        self.assertTrue(proofs.endswith(
+            "pub ruleset default_tactic = (auto, with_elements, same-secret, accepted, open-seal, take_of_length-le)\n"))
+        self.assertIn("tactic and the lemmas that these contracts need.", Path("push/README.md").read_text(encoding="utf-8"))
 
     def test_static_metadata(self):
         self.assertIn("binary", self.invoke(init.main, "--list"))
