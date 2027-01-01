@@ -8,7 +8,7 @@ import sys
 from typing import NamedTuple
 
 
-__version__ = "0.13.0"
+__version__ = "0.14.0"
 
 
 def version_flag(parser: argparse.ArgumentParser) -> None:
@@ -68,8 +68,8 @@ _GUIDE = (
 
 # One reviewed source archive, independently selectable Bazel targets.
 # Bump the revision and checksum together after the Core verification run.
-CORE_VERSION = "0.15.0"
-CORE_SHA256 = "259c78de084e0acdf6ba9e70536e357b522cc8808ba74733bbb9e3ac85ad7c73"
+CORE_VERSION = "0.16.0"
+CORE_SHA256 = "54832413691d8af18935c0b1390588002a69a27bace89787ede7fa820305b876"
 CORE_URL = (f"https://github.com/rattle-stack/core/releases/download/v{CORE_VERSION}/"
             f"rattlestack-core-{CORE_VERSION}.zip")
 
