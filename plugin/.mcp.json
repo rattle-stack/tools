@@ -3,8 +3,8 @@
     "rattlestack": {
       "command": "uvx",
       "args": [
-        "--with", "rattle-init[mcp]==0.12.0",
-        "rattle-init@0.12.0",
+        "--with", "rattle-init[mcp]==0.13.0",
+        "rattle-init@0.13.0",
         "mcp", "--root", "${CLAUDE_PROJECT_DIR}"
       ]
     }
