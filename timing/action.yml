@@ -1,0 +1,28 @@
+name: Timing leaks
+description: Check that compiled programs take the same steps whatever the secret is
+author: RattleStack
+inputs:
+  programs:
+    description: The programs to test, one on each line
+    required: true
+  options:
+    description: Options for timing_leaks.py, separated by spaces
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Install Valgrind if it is missing
+      shell: bash
+      run: |
+        command -v valgrind >/dev/null && command -v objdump >/dev/null && exit 0
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq valgrind binutils >/dev/null
+    - name: Compare the steps of each program
+      shell: bash
+      env:
+        PROGRAMS: ${{ inputs.programs }}
+        OPTIONS: ${{ inputs.options }}
+      run: |
+        mapfile -t programs < <(sed 's/^[[:space:]]*//; s/[[:space:]]*$//; /^$/d' <<< "$PROGRAMS")
+        set -f
+        python3 -B "$GITHUB_ACTION_PATH/timing_leaks.py" $OPTIONS -- "${programs[@]}"

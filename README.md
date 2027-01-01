@@ -53,6 +53,10 @@ The server is listed on [Glama](https://glama.ai/mcp/servers/rattle-stack/tools)
 
 [![rattlestack MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/rattle-stack/tools/badges/score.svg)](https://glama.ai/mcp/servers/rattle-stack/tools)
 
+## Check for timing leaks
+
+A proof says what a function returns, not how long it takes, and the time can give a key away. [`timing_leaks.py`](timing/) runs your compiled program with several secrets and reports the first jump or memory address that depends on them, with the function and the instruction. It also reports divisions. It is a test, not a proof.
+
 ## Start a project offline
 
 ```sh

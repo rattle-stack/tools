@@ -68,6 +68,50 @@ jobs:
           path: ${{ runner.temp }}/wheels/*.whl
           if-no-files-found: error
 
+  timing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Assemble one program that leaks and one that does not
+        run: |
+          cd "$RUNNER_TEMP"
+          printf '%s\n' '.globl _start' '_start: jmp "t::main"' '"t::main":' \
+            ' movups secret(%rip), %xmm0' ' movups %xmm0, out(%rip)' ' movups secret+16(%rip), %xmm1' ' movups %xmm1, out(%rip)' > same.s
+          cp same.s leaky.s
+          printf '%s\n' ' cmpb $0, secret(%rip)' ' je 1f' ' nop' '1:' >> leaky.s
+          for name in same leaky; do
+            printf '%s\n' ' mov $60, %eax' ' xor %edi, %edi' ' syscall' '.data' \
+              'secret: .ascii "RATTLESTACK-TIMING-SECRET-BYTES!"' 'out: .zero 16' >> $name.s
+            as -o $name.o $name.s && ld -o $name $name.o
+          done
+      - name: Accept the program that does not leak
+        uses: ./timing
+        with:
+          programs: |
+            ${{ runner.temp }}/same
+      - name: Catch the one that does
+        uses: ./timing
+        with:
+          programs: ${{ runner.temp }}/leaky
+          options: --expect-leak
+      - name: Refuse to pass the one that does
+        id: leaky
+        continue-on-error: true
+        uses: ./timing
+        with:
+          programs: ${{ runner.temp }}/leaky
+      - name: Require that refusal
+        if: steps.leaky.outcome != 'failure'
+        run: exit 1
+      - name: Run the tests, with none skipped
+        run: |
+          python3 -B timing/test_timing_leaks.py -v 2>&1 | tee "$RUNNER_TEMP/timing.log"
+          test "${PIPESTATUS[0]}" = 0
+          ! grep -q skipped "$RUNNER_TEMP/timing.log"
+
   portable:
     needs: python
     strategy:
