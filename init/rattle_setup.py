@@ -40,6 +40,11 @@ EXAMPLES = {
         None => false,
     };
     if file_key[0] != b'Y' || file_key[15] != b'E' || cut_short"""),
+    "agepass": ("lock_key", """let mut lock_memory = [0u32; 1024];
+    let mut locked = [0u8; 150];
+    let locked_size = lock_key(b"pw", &[7u8; 16], &[9u8; 16], 1, &mut lock_memory, &mut locked);
+    let no_cost = lock_key(b"pw", &[7u8; 16], &[9u8; 16], 0, &mut lock_memory, &mut locked);
+    if locked_size != 149 || no_cost != 0 || locked[58] != 87 || locked[147] != 99"""),
     "ascii": ("extend_length", """let (maximum, accepted) = extend_length(429496729, b'5');
     let (prefix, overflow_accepted) = extend_length(429496729, b'6');
     if !accepted || maximum != u32::MAX || overflow_accepted || prefix != 429496729"""),
@@ -87,6 +92,16 @@ EXAMPLES = {
     "math": ("inverse_length", "if inverse_length(4.0f32).to_bits() != 0x3f000000"),
     "matrix": ("from_axes", """let (xx, xy, yx, yy) = from_axes((2.0f32, 3.0f32), (5.0f32, 7.0f32));
     if xx != 2.0f32 || xy != 5.0f32 || yx != 3.0f32 || yy != 7.0f32"""),
+    "merkle": ("entry_in_log", """// A log with the entries "a" and "b". The path of "a" is the leaf hash of "b".
+    let log_path = [
+        0x57u8, 0xeb, 0x35, 0x61, 0x5d, 0x47, 0xf3, 0x4e, 0xc7, 0x14, 0xca, 0xcd, 0xf5, 0xfd, 0x74, 0x60,
+        0x8a, 0x5e, 0x8e, 0x10, 0x27, 0x24, 0xe8, 0x0b, 0x24, 0xb2, 0x87, 0xc0, 0xc2, 0x7b, 0x6a, 0x31,
+    ];
+    let log_root = [
+        0xb1u8, 0x37, 0x98, 0x5f, 0xf4, 0x84, 0xfb, 0x60, 0x0d, 0xb9, 0x31, 0x07, 0xc7, 0x7b, 0x03, 0x65,
+        0xc8, 0x0d, 0x78, 0xf5, 0xb4, 0x29, 0xde, 0xd0, 0xfd, 0x97, 0x36, 0x1d, 0x07, 0x79, 0x99, 0xeb,
+    ];
+    if !entry_in_log(b"a", 0, 2, &log_path, &log_root) || entry_in_log(b"b", 0, 2, &log_path, &log_root)"""),
     "minisig": ("download_approved", """// A published test key, a signature by it, and the BLAKE2b-512 hash of the file "test".
     let signer = b"RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3";
     let signed_file = b"untrusted comment: signature from minisign secret key\\nRUQf6LRCGA9i559r3g7V1qNyJDApGip8MfqcadIgT9CuhV3EMhHoN1mGTkUidF/z7SrlQgXdy8ofjb7bNJJylDOocrCo8KLzZwo=\\ntrusted comment: timestamp:1556193335\\tfile:test\\ny/rUw2y8/hOUYjZU71eHp/Wo1KZ40fGy2VJEDl34XMJM+TX48Ss/17u3IvIfbVR1FkZZSNCisQbuQY+bHwhEBg==\\n";
@@ -100,6 +115,17 @@ EXAMPLES = {
     file_hash[0] = 0;
     if !genuine || download_approved(signer, signed_file, &file_hash)"""),
     "numbers": ("largest_tile", "if largest_tile(12, 18) != 6 || largest_tile(0, 7) != 7"),
+    "otp": ("login_step", """// The key and the first time of RFC 6238, appendix B.
+    let login_key = b"12345678901234567890";
+    let first_login = match login_step(login_key, 287082, 59, None) {
+        Some(step) => step,
+        None => 0,
+    };
+    let replayed = match login_step(login_key, 287082, 59, Some(first_login)) {
+        Some(_) => true,
+        None => false,
+    };
+    if first_login != 1 || replayed"""),
     "poly1305": ("one_time_tag", """let once = one_time_tag(&[3u8; 32], &[b'a', b'b', b'c']);
     if once[0] != 0x0f || once[15] != 0x77"""),
     "queue": ("take_oldest", """let ring = [b'B', b'A'];
@@ -114,12 +140,21 @@ EXAMPLES = {
     let (r, k, c, ok_c) = expand_byte(&runs, q, m);
     if !ok_a || !ok_b || !ok_c || a != b'A' || b != b'A' || c != b'B'
         || p != 0 || n != 1 || q != 2 || m != 0 || r != 4 || k != 0"""),
+    "scrypt": ("password_key", """let mut scrypt_memory = [0u32; 4608];
+    let mut derived_key = [0u8; 32];
+    let derived_ok = password_key(b"pw", b"salt", 16, &mut scrypt_memory, &mut derived_key);
+    let bad_cost = password_key(b"pw", b"salt", 15, &mut scrypt_memory, &mut derived_key);
+    if !derived_ok || bad_cost || derived_key[0] != 0xc5 || derived_key[31] != 0x4e"""),
     "sha256": ("fingerprint", """let print = fingerprint(&[b'a', b'b', b'c']);
     if print[0] != 0xba || print[31] != 0xad"""),
     "sha3": ("content_name", """let named = content_name(&[b'a', b'b', b'c']);
     if named[0] != 0x3a || named[31] != 0x32"""),
     "sha512": ("document_digest", """let long = document_digest(&[b'a', b'b', b'c']);
     if long[0] != 0xdd || long[63] != 0x9f"""),
+    "shamir": ("key_share", """let mut third_share = [0u8; 16];
+    let shared = key_share(&[0u8, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], &[5u8; 16], 3, &mut third_share);
+    let at_zero_point = key_share(&[0u8; 16], &[5u8; 16], 0, &mut third_share);
+    if !shared || at_zero_point || third_share[0] != 0x0f || third_share[15] != 0x00"""),
     "siphash": ("bucket", "if bucket(&[0u8; 16], &[b'a', b'b', b'c'], 10) != 8 || bucket(&[0u8; 16], &[b'a', b'b', b'c'], 0) != 0"),
     "slip": ("body_fits", """let escaped = [0xc0u8, 1];
     if !body_fits(&escaped, 3) || body_fits(&escaped, 2)"""),

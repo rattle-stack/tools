@@ -20,7 +20,7 @@ MAX_INPUT = 1024 * 1024
 NAME = re.compile(r"[a-z][a-z0-9_-]{0,47}")
 TOOLS = ("workspace", "project", "why", "search", "package", "contracts", "diff",
          "preview", "model", "proof_goals")
-INSTALL = 'Install the optional components with python -m pip install "rattle-init[mcp]==0.11.0".'
+INSTALL = 'Install the optional components with python -m pip install "rattle-init[mcp]==0.12.0".'
 
 
 def register(sub):
@@ -57,6 +57,7 @@ def _read(root, name, suffixes, limit=MAX_INPUT):
 _CORE_TAGS = {
     "aead": "cryptography encryption aead chacha20-poly1305 authentication",
     "age": "cryptography age file decrypt encrypt encryption identity x25519",
+    "agepass": "cryptography age passphrase password encrypt decrypt file",
     "ascii": "text numbers ascii parsing digits decimal hexadecimal",
     "base64": "encoding base64 text decode rfc4648",
     "binary": "networking protocols parsing endianness packet big-endian little-endian",
@@ -77,14 +78,18 @@ _CORE_TAGS = {
     "linear": "geometry vectors math graphics",
     "math": "numerics floats inverse-sqrt math",
     "matrix": "graphics vectors math transforms matrix",
+    "merkle": "cryptography merkle transparency log inclusion consistency certificate-transparency",
     "minisig": "cryptography signature minisign verify sign signing download release authenticity",
     "numbers": "gcd lcm number-theory arithmetic",
+    "otp": "cryptography totp hotp login code 2fa authenticator one-time",
     "poly1305": "cryptography mac authentication one-time",
     "queue": "queue buffers fifo streaming ring-buffer",
     "rle": "compression encoding bytes run-length rle",
+    "scrypt": "cryptography password kdf pbkdf2 key-derivation passphrase",
     "sha256": "cryptography hash digest sha2 integrity",
     "sha3": "cryptography hash digest keccak shake",
     "sha512": "cryptography hash digest sha2 sha384 integrity",
+    "shamir": "cryptography secret-sharing shamir split backup threshold",
     "siphash": "cryptography hash hash-table prf",
     "slip": "framing serial slip protocols rfc1055",
     "spans": "buffers ranges parsing slices",

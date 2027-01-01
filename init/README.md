@@ -2,13 +2,13 @@
 
 Create a [Rattle](https://github.com/anthropics/rattle) library, package it
 for other developers and check a locked build. Use
-[Core libraries](https://github.com/rattle-stack/core/tree/v0.10.0) and
+[Core libraries](https://github.com/rattle-stack/core/tree/v0.12.0) and
 independently versioned packages in the same project.
 
 ## Start here
 
 ```sh
-python3 -m pip install "rattle-init[preview]==0.11.0"
+python3 -m pip install "rattle-init[preview]==0.12.0"
 rattle-stack demo
 rattle-stack setup telemetry --with frames --with queue
 ```
@@ -41,11 +41,11 @@ how a caller can lose a guarantee even when the implementation stays identical.
 [Browse the registry](https://rattle-stack.github.io/registry/) · [CLI guide](https://github.com/rattle-stack/tools/blob/main/init/REGISTRY.md) · [Publish a package](https://github.com/rattle-stack/tools/blob/main/init/PUBLISH.md) · [Diagnose setup](https://github.com/rattle-stack/tools/blob/main/init/DOCTOR.md)
 
 ```sh
-python3 -m pip install "rattle-init==0.11.0"
+python3 -m pip install "rattle-init==0.12.0"
 rattle-stack doctor
 rattle-stack search packet
 rattle-stack show core-binary
-rattle-stack new headers --with core-binary@0.10.0
+rattle-stack new headers --with core-binary@0.12.0
 cd headers
 rattle-stack why bytes
 rattle-stack add sample-wire@1.0.0 --dry-run
@@ -62,7 +62,7 @@ Use Python 3.11+ in a virtual environment. The commands below run without
 a compiler and need no network access after installation.
 
 ```sh
-python3 -m pip install "rattle-init==0.11.0"
+python3 -m pip install "rattle-init==0.12.0"
 rattle-init --list
 rattle-init packets --with binary --vscode
 cd packets
@@ -139,7 +139,7 @@ two direct dependencies. Core's `binary` also needs `bytes`.
 
 ```text
 //:receiver
-  rattlestack_core 0.10.0
+  rattlestack_core 0.12.0
     binary  @rattlestack_core//binary:stack_binary
       bytes  @rattlestack_core//bytes:stack_bytes
   sample_data 1.0.0
@@ -172,43 +172,48 @@ Repeat `--with` at creation time to include multiple examples. For instance,
 
 | Library | What it does | Also builds |
 | --- | --- | --- |
-| [aead](https://github.com/rattle-stack/core/tree/v0.10.0/aead) | Encrypt and authenticate with ChaCha20-Poly1305 | chacha20, poly1305, tagcmp |
-| [age](https://github.com/rattle-stack/core/tree/v0.10.0/age) | Open and write age files | aead, base64, chacha20, hkdf, hmac, poly1305, sha256, tagcmp, x25519 |
-| [ascii](https://github.com/rattle-stack/core/tree/v0.10.0/ascii) | Parse decimal and hexadecimal digits with checked decimal accumulation | — |
-| [base64](https://github.com/rattle-stack/core/tree/v0.10.0/base64) | Encode and decode Base64 with a proved round trip | — |
-| [binary](https://github.com/rattle-stack/core/tree/v0.10.0/binary) | Read checked 16-bit and 32-bit words in both byte orders | bytes |
-| [bits](https://github.com/rattle-stack/core/tree/v0.10.0/bits) | Align addresses and read or write packed bit fields | — |
-| [blake2b](https://github.com/rattle-stack/core/tree/v0.10.0/blake2b) | Hash with BLAKE2b, with or without a key | — |
-| [blake2s](https://github.com/rattle-stack/core/tree/v0.10.0/blake2s) | Hash with BLAKE2s, with or without a key | — |
-| [bytes](https://github.com/rattle-stack/core/tree/v0.10.0/bytes) | Encode and decode unsigned words in wire order | — |
-| [calendar](https://github.com/rattle-stack/core/tree/v0.10.0/calendar) | Check leap years, month lengths and dates, and count days | — |
-| [chacha20](https://github.com/rattle-stack/core/tree/v0.10.0/chacha20) | Encrypt with the ChaCha20 stream cipher, without authentication | — |
-| [checksum](https://github.com/rattle-stack/core/tree/v0.10.0/checksum) | Compute Adler-32, Fletcher-16 and the Internet checksum | — |
-| [crc](https://github.com/rattle-stack/core/tree/v0.10.0/crc) | Compute CRC-32 and CRC-16/CCITT-FALSE, whole or in pieces | — |
-| [ed25519](https://github.com/rattle-stack/core/tree/v0.10.0/ed25519) | Sign messages and check signatures with Ed25519 | sha512 |
-| [frames](https://github.com/rattle-stack/core/tree/v0.10.0/frames) | Read length-prefixed messages and report split or oversized frames | binary, bytes |
-| [hex](https://github.com/rattle-stack/core/tree/v0.10.0/hex) | Encode and decode hexadecimal with a proved round trip | — |
-| [hkdf](https://github.com/rattle-stack/core/tree/v0.10.0/hkdf) | Derive keys with HKDF-SHA-256 | hmac, sha256, tagcmp |
-| [hmac](https://github.com/rattle-stack/core/tree/v0.10.0/hmac) | Make and check HMAC-SHA-256 tags | sha256, tagcmp |
-| [inverse](https://github.com/rattle-stack/core/tree/v0.10.0/inverse) | Find a modular inverse, or learn that there is none | numbers |
-| [linear](https://github.com/rattle-stack/core/tree/v0.10.0/linear) | Compute vector products, squared lengths and unit directions | math |
-| [math](https://github.com/rattle-stack/core/tree/v0.10.0/math) | Compute reciprocal square roots with explicit floating-point rules | — |
-| [matrix](https://github.com/rattle-stack/core/tree/v0.10.0/matrix) | Apply and compose 2 by 2 transforms, transpose matrices and find determinants | linear, math |
-| [minisig](https://github.com/rattle-stack/core/tree/v0.10.0/minisig) | Check minisign signatures and sign files | base64, ed25519, sha512 |
-| [numbers](https://github.com/rattle-stack/core/tree/v0.10.0/numbers) | Compute gcd and lcm, and import lemmas about them | — |
-| [poly1305](https://github.com/rattle-stack/core/tree/v0.10.0/poly1305) | Compute a Poly1305 tag under a one-time key | — |
-| [queue](https://github.com/rattle-stack/core/tree/v0.10.0/queue) | Push, pop and inspect bytes in a caller-owned circular queue | — |
-| [rle](https://github.com/rattle-stack/core/tree/v0.10.0/rle) | Compress and expand byte runs one byte at a time | — |
-| [sha256](https://github.com/rattle-stack/core/tree/v0.10.0/sha256) | Hash with SHA-256, whole or in pieces | — |
-| [sha3](https://github.com/rattle-stack/core/tree/v0.10.0/sha3) | Hash with SHA-3, or draw output of any length with SHAKE | — |
-| [sha512](https://github.com/rattle-stack/core/tree/v0.10.0/sha512) | Hash with SHA-512 or SHA-384, whole or in pieces | — |
-| [siphash](https://github.com/rattle-stack/core/tree/v0.10.0/siphash) | Hash short keys with SipHash under a secret | — |
-| [slip](https://github.com/rattle-stack/core/tree/v0.10.0/slip) | Frame serial messages with SLIP and read them back | — |
-| [spans](https://github.com/rattle-stack/core/tree/v0.10.0/spans) | Consume an exact length or preserve the cursor on short input | — |
-| [tagcmp](https://github.com/rattle-stack/core/tree/v0.10.0/tagcmp) | Compare tags without an early exit | — |
-| [text](https://github.com/rattle-stack/core/tree/v0.10.0/text) | Search bounded fields, match a prefix or decode one UTF-8 scalar | — |
-| [varint](https://github.com/rattle-stack/core/tree/v0.10.0/varint) | Read and write LEB128 variable-length integers | — |
-| [x25519](https://github.com/rattle-stack/core/tree/v0.10.0/x25519) | Agree on a shared secret with X25519 | — |
+| [aead](https://github.com/rattle-stack/core/tree/v0.12.0/aead) | Encrypt and authenticate with ChaCha20-Poly1305 | chacha20, poly1305, tagcmp |
+| [age](https://github.com/rattle-stack/core/tree/v0.12.0/age) | Open and write age files | aead, base64, chacha20, hkdf, hmac, poly1305, sha256, tagcmp, x25519 |
+| [agepass](https://github.com/rattle-stack/core/tree/v0.12.0/agepass) | Lock and open age files with a passphrase | aead, age, base64, chacha20, hkdf, hmac, poly1305, scrypt, sha256, tagcmp, x25519 |
+| [ascii](https://github.com/rattle-stack/core/tree/v0.12.0/ascii) | Parse decimal and hexadecimal digits with checked decimal accumulation | — |
+| [base64](https://github.com/rattle-stack/core/tree/v0.12.0/base64) | Encode and decode Base64 with a proved round trip | — |
+| [binary](https://github.com/rattle-stack/core/tree/v0.12.0/binary) | Read checked 16-bit and 32-bit words in both byte orders | bytes |
+| [bits](https://github.com/rattle-stack/core/tree/v0.12.0/bits) | Align addresses and read or write packed bit fields | — |
+| [blake2b](https://github.com/rattle-stack/core/tree/v0.12.0/blake2b) | Hash with BLAKE2b, with or without a key | — |
+| [blake2s](https://github.com/rattle-stack/core/tree/v0.12.0/blake2s) | Hash with BLAKE2s, with or without a key | — |
+| [bytes](https://github.com/rattle-stack/core/tree/v0.12.0/bytes) | Encode and decode unsigned words in wire order | — |
+| [calendar](https://github.com/rattle-stack/core/tree/v0.12.0/calendar) | Check leap years, month lengths and dates, and count days | — |
+| [chacha20](https://github.com/rattle-stack/core/tree/v0.12.0/chacha20) | Encrypt with the ChaCha20 stream cipher, without authentication | — |
+| [checksum](https://github.com/rattle-stack/core/tree/v0.12.0/checksum) | Compute Adler-32, Fletcher-16 and the Internet checksum | — |
+| [crc](https://github.com/rattle-stack/core/tree/v0.12.0/crc) | Compute CRC-32 and CRC-16/CCITT-FALSE, whole or in pieces | — |
+| [ed25519](https://github.com/rattle-stack/core/tree/v0.12.0/ed25519) | Sign messages and check signatures with Ed25519 | sha512 |
+| [frames](https://github.com/rattle-stack/core/tree/v0.12.0/frames) | Read length-prefixed messages and report split or oversized frames | binary, bytes |
+| [hex](https://github.com/rattle-stack/core/tree/v0.12.0/hex) | Encode and decode hexadecimal with a proved round trip | — |
+| [hkdf](https://github.com/rattle-stack/core/tree/v0.12.0/hkdf) | Derive keys with HKDF-SHA-256 | hmac, sha256, tagcmp |
+| [hmac](https://github.com/rattle-stack/core/tree/v0.12.0/hmac) | Make and check HMAC-SHA-256 tags | sha256, tagcmp |
+| [inverse](https://github.com/rattle-stack/core/tree/v0.12.0/inverse) | Find a modular inverse, or learn that there is none | numbers |
+| [linear](https://github.com/rattle-stack/core/tree/v0.12.0/linear) | Compute vector products, squared lengths and unit directions | math |
+| [math](https://github.com/rattle-stack/core/tree/v0.12.0/math) | Compute reciprocal square roots with explicit floating-point rules | — |
+| [matrix](https://github.com/rattle-stack/core/tree/v0.12.0/matrix) | Apply and compose 2 by 2 transforms, transpose matrices and find determinants | linear, math |
+| [merkle](https://github.com/rattle-stack/core/tree/v0.12.0/merkle) | Check that an entry is in a public log, and that the log only grew | sha256, tagcmp |
+| [minisig](https://github.com/rattle-stack/core/tree/v0.12.0/minisig) | Check minisign signatures and sign files | base64, ed25519, sha512 |
+| [numbers](https://github.com/rattle-stack/core/tree/v0.12.0/numbers) | Compute gcd and lcm, and import lemmas about them | — |
+| [otp](https://github.com/rattle-stack/core/tree/v0.12.0/otp) | Make and check the login codes of authenticator apps | hmac, sha256, tagcmp |
+| [poly1305](https://github.com/rattle-stack/core/tree/v0.12.0/poly1305) | Compute a Poly1305 tag under a one-time key | — |
+| [queue](https://github.com/rattle-stack/core/tree/v0.12.0/queue) | Push, pop and inspect bytes in a caller-owned circular queue | — |
+| [rle](https://github.com/rattle-stack/core/tree/v0.12.0/rle) | Compress and expand byte runs one byte at a time | — |
+| [scrypt](https://github.com/rattle-stack/core/tree/v0.12.0/scrypt) | Turn a password into a key with scrypt or PBKDF2 | hmac, sha256, tagcmp |
+| [sha256](https://github.com/rattle-stack/core/tree/v0.12.0/sha256) | Hash with SHA-256, whole or in pieces | — |
+| [sha3](https://github.com/rattle-stack/core/tree/v0.12.0/sha3) | Hash with SHA-3, or draw output of any length with SHAKE | — |
+| [sha512](https://github.com/rattle-stack/core/tree/v0.12.0/sha512) | Hash with SHA-512 or SHA-384, whole or in pieces | — |
+| [shamir](https://github.com/rattle-stack/core/tree/v0.12.0/shamir) | Split a secret into shares, where too few shares say nothing | — |
+| [siphash](https://github.com/rattle-stack/core/tree/v0.12.0/siphash) | Hash short keys with SipHash under a secret | — |
+| [slip](https://github.com/rattle-stack/core/tree/v0.12.0/slip) | Frame serial messages with SLIP and read them back | — |
+| [spans](https://github.com/rattle-stack/core/tree/v0.12.0/spans) | Consume an exact length or preserve the cursor on short input | — |
+| [tagcmp](https://github.com/rattle-stack/core/tree/v0.12.0/tagcmp) | Compare tags without an early exit | — |
+| [text](https://github.com/rattle-stack/core/tree/v0.12.0/text) | Search bounded fields, match a prefix or decode one UTF-8 scalar | — |
+| [varint](https://github.com/rattle-stack/core/tree/v0.12.0/varint) | Read and write LEB128 variable-length integers | — |
+| [x25519](https://github.com/rattle-stack/core/tree/v0.12.0/x25519) | Agree on a shared secret with X25519 | — |
 
 The cryptography libraries have not been audited. Read each one's README before you use it.
 
@@ -226,7 +231,7 @@ Repeated selections are harmless. The original source, proofs and README
 are left alone. From outside the project, use `rattle-add --project packets spans`.
 
 The first selected target pins the
-[Core 0.10.0 source ZIP](https://github.com/rattle-stack/core/releases/tag/v0.10.0)
+[Core 0.12.0 source ZIP](https://github.com/rattle-stack/core/releases/tag/v0.12.0)
 and its SHA-256 digest in the root module. Bazel downloads the archive
 on first use and builds the targets you selected plus their dependencies.
 Commit the generated module files and Bazel lock file with your project.
@@ -254,7 +259,7 @@ Use a **trusted** project. Bazel can execute build rules, fetch dependencies
 and write outputs. The compiler is a separate installation. Use x86-64
 Linux with AVX2, GCC, Bazel 9.3.1, at least 16 GiB of RAM and a built
 toolchain, such as the one in the
-[Core development container](https://github.com/rattle-stack/core/tree/v0.10.0/.devcontainer).
+[Core development container](https://github.com/rattle-stack/core/tree/v0.12.0/.devcontainer).
 The proof template follows
 [Rattle revision 3237c1496](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56).
 

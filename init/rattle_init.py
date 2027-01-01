@@ -8,7 +8,7 @@ import sys
 from typing import NamedTuple
 
 
-__version__ = "0.11.0"
+__version__ = "0.12.0"
 
 
 def version_flag(parser: argparse.ArgumentParser) -> None:
@@ -68,8 +68,8 @@ _GUIDE = (
 
 # One reviewed source archive, independently selectable Bazel targets.
 # Bump the revision and checksum together after the Core verification run.
-CORE_VERSION = "0.10.0"
-CORE_SHA256 = "dfde8f22915660604be484b85b91da3c037f12a47a01ddac8b8daca6824755d4"
+CORE_VERSION = "0.12.0"
+CORE_SHA256 = "1b7a4d4737ad04ebf1d2a83b1d443c03ecfecf8702eb4076fc2b0919da20f4a6"
 CORE_URL = (f"https://github.com/rattle-stack/core/releases/download/v{CORE_VERSION}/"
             f"rattlestack-core-{CORE_VERSION}.zip")
 
@@ -117,6 +117,23 @@ pub fn age_header(identity_text: &[u8], file: &[u8]) -> Option<Header>
         ghosts=("from Rattle.stack_age.specs.Identity use IsIdentity",
                 "from Rattle.stack_age.specs.Header use IsHeader",
                 "from Rattle.stack_age.types use header-Header as AgeHeader"),
+    ),
+    "agepass": Library(
+        "Lock and open age files with a passphrase",
+        "use stack_agepass::write_header;",
+        """/// Lock a file key with a passphrase, as the header of an age file. Zero means that nothing was written.
+/// The same passphrase opens what this writes. The key and the salt must be fresh random bytes.
+#[total]
+pub fn lock_key(
+    passphrase: &[u8], file_key: &[u8; 16], salt: &[u8; 16], log_n: u32, memory: &mut [u32], out: &mut [u8],
+) -> usize
+    ensures opens { 0 < result → IsPassphraseHeader passphrase.now file_key.now log_n (take result out.new) }
+    ensures refused { result ≡ 0 → out.new ≡ out.old }
+{
+    write_header(passphrase, file_key, salt, log_n, memory, out)
+}""",
+        ("aead", "age", "base64", "chacha20", "hkdf", "hmac", "poly1305", "scrypt", "sha256"),
+        ghosts=("from Rattle.stack_agepass.specs.Defs use IsHeader as IsPassphraseHeader",),
     ),
     "ascii": Library(
         "Parse decimal and hexadecimal digits with checked decimal accumulation",
@@ -380,6 +397,23 @@ pub fn from_axes(horizontal: (f32, f32), vertical: (f32, f32)) -> (f32, f32, f32
 }""",
         ("linear",),
     ),
+    "merkle": Library(
+        "Check that an entry is in a public log, and that the log only grew",
+        "use stack_merkle::{leaf_hash, verify_inclusion};",
+        """/// Is this entry number `index` of the log with this size and root? If the answer is ever wrong, the
+/// contract gives two different strings with the same SHA-256.
+#[total]
+pub fn entry_in_log(entry: &[u8], index: u64, size: u64, path: &[u8], root: &[u8; 32]) -> bool
+    ensures sound {
+        (D : List (List ℕ)) → length D ≡ size → root.now ≡ merkle_spec.MTH D → result ≡ true
+            → merkle_spec.Included D index (merkle_spec.leaf_hash entry.now) ⊎ merkle_spec.Collision
+    }
+{
+    verify_inclusion(&leaf_hash(entry), index, size, path, root)
+}""",
+        ("sha256", "tagcmp"),
+        ghosts=("use Rattle.stack_merkle.specs as merkle_spec",),
+    ),
     "minisig": Library(
         "Check minisign signatures and sign files",
         "use stack_minisig::{parse_key, parse_signature, verify_hashed};",
@@ -413,6 +447,23 @@ pub fn largest_tile(width: u64, height: u64) -> u64
     gcd_u64(width, height)
 }""",
         ghosts=("from native.Gcd use gcd",),
+    ),
+    "otp": Library(
+        "Make and check the login codes of authenticator apps",
+        "use stack_otp::{Hash, verify_totp};",
+        """/// Check a six-digit login code. Store the returned step and pass it as `last_used` the next time, so
+/// that no step passes twice. Limit the attempts: this function does not count them.
+#[total]
+pub fn login_step(key: &[u8], code: u32, unix_time: u64, last_used: Option<u64>) -> Option<u64>
+    ensures right { (n : ℕ) → result ≡ Some n → otp_codes.hotp Sha1 key.now n 6 ≡ code }
+    ensures fresh { (n : ℕ) → result ≡ Some n → otp_checks.After last_used n }
+{
+    verify_totp(Hash::Sha1, key, code, unix_time, 30, 6, 1, last_used)
+}""",
+        ("hmac", "sha256"),
+        ghosts=("use Rattle.stack_otp.specs.Codes as otp_codes",
+                "use Rattle.stack_otp.specs.Verify as otp_checks",
+                "from Rattle.stack_otp.types use Sha1"),
     ),
     "poly1305": Library(
         "Compute a Poly1305 tag under a one-time key",
@@ -465,6 +516,21 @@ pub fn expand_byte(wire: &[u8], cursor: usize, consumed: u8) -> (usize, u8, u8, 
     next_byte(wire, cursor, consumed)
 }""",
     ),
+    "scrypt": Library(
+        "Turn a password into a key with scrypt or PBKDF2",
+        "use stack_scrypt::scrypt;",
+        """/// Derive a 32-byte key from a password. `n` is the cost, a power of two. `memory` needs 256 * (n + 2)
+/// words. False means that the cost or the memory was refused, and then `key` is unchanged.
+#[total]
+pub fn password_key(password: &[u8], salt: &[u8], n: usize, memory: &mut [u32], key: &mut [u8; 32]) -> bool
+    ensures value { result ≡ true → key.new ≡ scrypt_spec.scrypt password.now salt.now n 8 1 32 }
+    ensures refused { result ≡ false → key.new ≡ key.old }
+{
+    scrypt(password, salt, n, 8, 1, memory, key)
+}""",
+        ("hmac", "sha256"),
+        ghosts=("use Rattle.stack_scrypt.specs.Defs as scrypt_spec",),
+    ),
     "sha256": Library(
         "Hash with SHA-256, whole or in pieces",
         "use stack_sha256::sha256;",
@@ -500,6 +566,20 @@ pub fn document_digest(document: &[u8]) -> [u8; 64]
     sha512(document)
 }""",
         ghosts=("use Rattle.stack_sha512.specs as sha512_spec",),
+    ),
+    "shamir": Library(
+        "Split a secret into shares, where too few shares say nothing",
+        "use stack_shamir::share;",
+        """/// Write the share of a key at point x. Any two shares from different points give the key back.
+/// `random` must be 16 fresh random bytes, the same for every share of this key.
+#[total]
+pub fn key_share(key: &[u8; 16], random: &[u8; 16], x: u8, out: &mut [u8; 16]) -> bool
+    ensures accepted { x ≢ 0 → result ≡ true }
+    ensures value { result ≡ true → out.new ≡ shamir_spec.share 1 x key.now random.now }
+{
+    share(key, random, 2, x, out)
+}""",
+        ghosts=("use Rattle.stack_shamir.specs as shamir_spec",),
     ),
     "siphash": Library(
         "Hash short keys with SipHash under a secret",
