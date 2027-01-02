@@ -172,7 +172,8 @@ Repeat `--with` at creation time to include multiple examples. For instance,
 
 A new project with `enroll` also selects `passkey`, and one with `botauth` also selects `httpsig`, because these
 starters use a type from there. To add one to a project that you have, name both: `rattle-add enroll passkey` or
-`rattle-add botauth httpsig`.
+`rattle-add botauth httpsig`. One with `attest` selects `enroll` and `passkey` for the same reason, and one with `cwt`
+selects `ed25519`, because the contract of its starter names the public key from there.
 
 In the same way `p256sign` brings `p256`, `webpush` brings `p256sign` and `p256`, and `p256dh` brings `hkdf`,
 `p256sign` and `p256`. `p256ct` is a building block of these. To sign or to agree on a key, take the others.
@@ -185,6 +186,7 @@ In the same way `p256sign` brings `p256`, `webpush` brings `p256sign` and `p256`
 | [agepass](https://github.com/rattle-stack/core/tree/v0.22.0/agepass) | Lock and open age files with a passphrase | aead, age, base64, chacha20, hkdf, hmac, poly1305, scrypt, sha256, tagcmp, x25519 |
 | [argon2](https://github.com/rattle-stack/core/tree/v0.22.0/argon2) | Turn a password into a key with Argon2id | blake2b |
 | [ascii](https://github.com/rattle-stack/core/tree/v0.22.0/ascii) | Parse decimal and hexadecimal digits with checked decimal accumulation | — |
+| [attest](https://github.com/rattle-stack/core/tree/v0.22.0/attest) | Check the registration of a passkey with self attestation | cbor, ed25519, enroll, hmac, json, jws, jwt, numbers, p256, p256ct, p256sign, passkey, sha256, sha512, tagcmp |
 | [base32](https://github.com/rattle-stack/core/tree/v0.22.0/base32) | Encode and decode Base32, also as a person types it | — |
 | [base64](https://github.com/rattle-stack/core/tree/v0.22.0/base64) | Encode and decode Base64 with a proved round trip | — |
 | [binary](https://github.com/rattle-stack/core/tree/v0.22.0/binary) | Read checked 16-bit and 32-bit words in both byte orders | bytes |
@@ -200,6 +202,7 @@ In the same way `p256sign` brings `p256`, `webpush` brings `p256sign` and `p256`
 | [checksum](https://github.com/rattle-stack/core/tree/v0.22.0/checksum) | Compute Adler-32, Fletcher-16 and the Internet checksum | — |
 | [cose](https://github.com/rattle-stack/core/tree/v0.22.0/cose) | Check and make signed CBOR messages in the form COSE_Sign1 | cbor, ed25519, hmac, numbers, p256, p256ct, p256sign, sha256, sha512, tagcmp |
 | [crc](https://github.com/rattle-stack/core/tree/v0.22.0/crc) | Compute CRC-32 and CRC-16/CCITT-FALSE, whole or in pieces | — |
+| [cwt](https://github.com/rattle-stack/core/tree/v0.22.0/cwt) | Check and make CBOR Web Tokens with Ed25519 or ES256 | cbor, cose, ed25519, hmac, numbers, p256, p256ct, p256sign, sha256, sha512, tagcmp |
 | [digest](https://github.com/rattle-stack/core/tree/v0.22.0/digest) | Check and write the HTTP fields Content-Digest and Repr-Digest | base64, sha256, sha512 |
 | [ed25519](https://github.com/rattle-stack/core/tree/v0.22.0/ed25519) | Sign messages and check signatures with Ed25519 | sha512 |
 | [enroll](https://github.com/rattle-stack/core/tree/v0.22.0/enroll) | Check the registration of a passkey on the server | ed25519, hmac, json, jws, jwt, numbers, p256, p256ct, p256sign, passkey, sha256, sha512, tagcmp |

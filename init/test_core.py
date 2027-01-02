@@ -20,11 +20,14 @@ EXPECTED_USES = {
     "aesgcm": ["shamir", "tagcmp"],
     "age": ["aead", "base64", "hkdf", "hmac", "x25519"],
     "agepass": ["aead", "age", "base64", "chacha20", "hkdf", "hmac", "poly1305", "scrypt", "sha256"], "argon2": ["blake2b"],
-    "ascii": [], "base32": [], "base64": [], "binary": ["bytes"],
+    "ascii": [],
+    "attest": ["cbor", "ed25519", "enroll", "json", "jws", "jwt", "p256", "passkey", "sha256"],
+    "base32": [], "base64": [], "binary": ["bytes"],
     "bits": [], "blake2b": [], "blake2s": [],
     "botauth": ["ed25519", "httpsig", "json", "jwk", "jws", "jwt", "sha256"], "bytes": [], "calendar": [], "cbor": [], "chacha20": [],
     "checkpoint": ["base64", "ed25519", "hex", "merkle", "sha256"], "checksum": [],
-    "cose": ["cbor", "ed25519", "p256", "p256ct", "p256sign", "sha256"], "crc": [], "digest": ["base64", "sha256", "sha512"],
+    "cose": ["cbor", "ed25519", "p256", "p256ct", "p256sign", "sha256"], "crc": [],
+    "cwt": ["cbor", "cose", "ed25519", "p256sign"], "digest": ["base64", "sha256", "sha512"],
     "ed25519": ["sha512"], "enroll": ["json", "jws", "jwt", "p256", "passkey", "sha256"],
     "frames": ["binary"], "hex": [], "hkdf": ["hmac", "sha256"],
     "hkdf512": ["hmac512", "sha512"], "hmac": ["sha256", "tagcmp"], "hmac512": ["sha512", "tagcmp"],
@@ -59,10 +62,13 @@ def expected_closure(names):
 
 
 def paired(names):
-    """What a new project selects. The starter for enroll also names a type of passkey, and botauth one of httpsig. Those
-    for p256dh and webpush call or name p256sign, whose starter calls p256, and p256dh calls hkdf."""
+    """What a new project selects. The starter for enroll also names a type of passkey, and botauth one of httpsig. That
+    for attest names types of enroll and passkey, and that for cwt the public key of ed25519. Those for p256dh and
+    webpush call or name p256sign, whose starter calls p256, and p256dh calls hkdf."""
     signs = not {"p256dh", "p256sign", "webpush"}.isdisjoint(names)
-    return tuple(key for key in EXPECTED_USES if key in names or key == "passkey" and "enroll" in names
+    return tuple(key for key in EXPECTED_USES if key in names or key == "enroll" and "attest" in names
+                 or key == "passkey" and not {"attest", "enroll"}.isdisjoint(names)
+                 or key == "ed25519" and "cwt" in names
                  or key == "httpsig" and "botauth" in names or key == "hkdf" and "p256dh" in names
                  or key in ("p256", "p256sign") and signs)
 
@@ -164,6 +170,14 @@ class PackageTests(unittest.TestCase):
         self.invoke(init.main, "later")
         self.invoke(add.main, "--project", "later", "botauth")
         self.assertEqual(add.inspect(Path("later"))[1], ("botauth",))
+
+    def test_attest_and_cwt_bring_what_they_name(self):
+        for key, direct in (("attest", ("attest", "enroll", "passkey")), ("cwt", ("cwt", "ed25519"))):
+            self.invoke(init.main, f"site_{key}", "--with", key)
+            self.assertEqual(add.inspect(Path(f"site_{key}"))[1], direct)
+            self.invoke(init.main, f"later_{key}")
+            self.invoke(add.main, "--project", f"later_{key}", key)
+            self.assertEqual(add.inspect(Path(f"later_{key}"))[1], (key,))
 
     def test_p256_starters_bring_what_they_call(self):
         for key, direct in (("p256ct", ("p256ct",)), ("p256sign", ("p256", "p256sign")),

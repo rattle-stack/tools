@@ -182,6 +182,44 @@ pub fn extend_length(prefix: u32, byte: u8) -> (u32, bool)
     push_decimal_u32(prefix, byte)
 }""",
     ),
+    "attest": Library(
+        "Check the registration of a passkey with self attestation",
+        "use stack_attest::verify as verify_attested;",
+        """/// Check the registration of a passkey with self attestation: the new key has signed it, with your challenge in it.
+/// `challenge` is the random bytes that you sent for this registration. Delete them from your store before this call, so
+/// that they count once.
+///
+/// If the result is Some and nobody has `credential_id` yet, store the registration for the user who started it. Refuse
+/// an id that you know. Anyone can sign for the id of another user with a key of their own, and storing that would lock
+/// the other user out.
+///
+/// The sender chooses the format. A server that also takes the format `none`, as the starter `passkey_registration` does,
+/// has only what `none` gives. And nothing here says what device made the key.
+#[total]
+pub fn attested_registration<'a>(
+    rp_id: &[u8], origin: &[u8], challenge: &[u8], client_data: &[u8], attestation_object: &'a [u8],
+) -> Option<Registration<'a>>
+    ensures signed {
+        (found : enroll_types.Registration) → result ≡ Some found
+            → (auth_data signature : List ℕ) × passkey_spec.Signed found.key auth_data client_data.now signature
+    }
+    ensures accepted {
+        (found : enroll_types.Registration) → result ≡ Some found
+            → (policy : passkey_types.Policy) × (algorithms : enroll_types.Algorithms)
+                × (policy.rp_id ≡ rp_id) × (policy.origin ≡ origin) × (policy.user_verification ≡ true)
+                × attest_spec.Accepted policy algorithms challenge.now client_data.now attestation_object.now found
+    }
+{
+    let policy = PasskeyPolicy::new(rp_id, origin);
+    match verify_attested(&policy, Algorithms::all(), challenge, client_data, attestation_object) {
+        Ok(found) => Some(found),
+        Err(_) => None,
+    }
+}""",
+        ("cbor", "ed25519", "enroll", "json", "jws", "jwt", "p256", "passkey", "sha256"),
+        ghosts=("use Rattle.stack_attest.specs as attest_spec", "use Rattle.stack_enroll.types as enroll_types",
+                "use Rattle.stack_passkey.specs as passkey_spec", "use Rattle.stack_passkey.types as passkey_types"),
+    ),
     "base32": Library(
         "Encode and decode Base32, also as a person types it",
         "use stack_base32::decode_lenient;",
@@ -544,6 +582,94 @@ pub fn record_intact(record: &[u8], stored: u32) -> bool
     crc32(record) == stored
 }""",
         ghosts=("use Rattle.stack_crc.specs as crc_spec",),
+    ),
+    "cwt": Library(
+        "Check and make CBOR Web Tokens with Ed25519 or ES256",
+        "use stack_cwt::{Claims as CwtClaims, NewClaims, Policy as CwtPolicy};\n"
+        "use stack_cwt::{sign_ed25519 as sign_cwt, verify_ed25519 as verify_cwt};",
+        """/// The issuer makes a token that lets `user` use the service `audience` for ten minutes. The token is the first bytes of
+/// `out`, as many as the result says. `now` is the time in seconds since 1970. `seed` is the secret key. Sign nothing
+/// else with it.
+///
+/// `check_token` lets the token in until it ends, with the public key of `seed` and the same two names. `accepted` says so:
+/// `Suits` compares the time and the names with the policy. None means that there is no token, for example because a name
+/// is too long or `out` too short. Then `out` is as it was.
+#[total]
+pub fn issue_token(
+    seed: &[u8; 32], issuer: &str, audience: &str, user: &str, now: u64, out: &mut [u8],
+) -> Option<usize>
+    ensures fits { (size : ℕ) → result ≡ Some size → size ≤ length out.new }
+    ensures accepted {
+        (size : ℕ) → result ≡ Some size → (claims : cwt_types.NewClaims)
+            → claims.issuer ≡ Some issuer → claims.subject ≡ Some user → claims.audience ≡ Some audience
+            → claims.expires ≡ Some (now + 600) → claims.not_before ≡ None → claims.issued_at ≡ None → claims.id ≡ None
+            → (policy : cwt_types.Policy) (time : ℕ) → cwt_spec.Suits policy time claims
+            → cwt_spec.AcceptedEd25519 (ed25519_spec.public_key seed.now) policy time (take size out.new)
+                cwt_spec.eddsa_header (cwt_spec.payload_of claims) (cwt_spec.saying claims)
+    }
+    ensures kept { result ≡ None → out.new ≡ out.old }
+{
+    let Some(end) = now.checked_add(600) else { return None; };
+    let mut claims = NewClaims::until(end);
+    claims.issuer = Some(issuer);
+    claims.audience = Some(audience);
+    claims.subject = Some(user);
+    let mut work = [0u8; 512];
+    match sign_cwt(seed, &claims, &mut work, out) {
+        Ok(size) => Some(size),
+        Err(_) => None,
+    }
+}
+
+/// The service checks a token of at most 1000 bytes. `key` is the public key of this issuer, from a source that you trust
+/// and never from the token. `audience` is the name of the service itself. The user is in `subject`.
+///
+/// Everybody who sees a token can use it until it ends, so send it only over TLS. With a clock that stands at 0 nothing
+/// ends, so refuse every token until the clock is set.
+#[total]
+pub fn check_token<'a>(
+    key: &[u8; 32], issuer: &[u8], audience: &[u8], token: &'a [u8], now: u64,
+) -> Option<CwtClaims<'a>>
+    ensures live {
+        (claims : cwt_types.Claims) → result ≡ Some claims
+            → (end : ℕ) × (claims.expires ≡ Some end) × (now < end)
+    }
+    ensures accepted {
+        (claims : cwt_types.Claims) → result ≡ Some claims
+            → (policy : cwt_types.Policy) × (policy.issuer ≡ Some issuer) × (policy.audience ≡ Some audience)
+                × cwt_spec.AcceptedEd25519 key.now policy now token.now claims.protected.text.now claims.set.text.now
+                    (cwt_spec.said claims)
+    }
+    ensures refused {
+        result ≡ None → length token.now ≤ 1000 → (policy : cwt_types.Policy)
+            → policy.issuer ≡ Some issuer → policy.audience ≡ Some audience
+            → policy.expiry_required ≡ true → policy.leeway ≡ 0
+            → (header payload : List ℕ) (said : cwt_spec.Said)
+            → cwt_spec.AcceptedEd25519 key.now policy now token.now header payload said → ⊥
+    }
+{
+    if token.len() > 1000 {
+        return None;
+    }
+    let policy = CwtPolicy::new(Some(issuer), Some(audience));
+    let mut work = [0u8; 1100];
+    // The prover has to be told that there is only one such policy.
+    prove! {
+        (other : cwt_types.Policy) → other.issuer ≡ Some issuer → other.audience ≡ Some audience
+            → other.expiry_required ≡ true → other.leeway ≡ 0 → other ≡ policy
+    };
+    match verify_cwt(key, token, &policy, now, &mut work) {
+        Ok(claims) => {
+            prove! { cwt_spec.HasExpiry policy claims.expires };
+            prove! { cwt_spec.Unexpired policy now claims.expires };
+            Some(claims)
+        }
+        Err(_) => None,
+    }
+}""",
+        ("cbor", "cose", "ed25519", "p256sign"),
+        ghosts=("from native.List use take", "use Rattle.stack_cwt.specs as cwt_spec",
+                "use Rattle.stack_cwt.types as cwt_types", "use Rattle.stack_ed25519.specs as ed25519_spec"),
     ),
     "digest": Library(
         "Check and write the HTTP fields Content-Digest and Repr-Digest",
@@ -1772,8 +1898,8 @@ pub fn xwing_receive(seed: &[u8; 32], ciphertext: &[u8; 1120]) -> Option<[u8; 32
 
 # The starter for a library on the left also uses the ones on the right, and Rattle code can only name its direct
 # dependencies. So a new project selects them all.
-COMPANIONS = {"botauth": ("httpsig",), "enroll": ("passkey",), "p256dh": ("hkdf", "p256sign"), "p256sign": ("p256",),
-              "webpush": ("p256sign",)}
+COMPANIONS = {"attest": ("enroll",), "botauth": ("httpsig",), "cwt": ("ed25519",), "enroll": ("passkey",),
+              "p256dh": ("hkdf", "p256sign"), "p256sign": ("p256",), "webpush": ("p256sign",)}
 
 
 def with_companions(libs) -> tuple[str, ...]:
