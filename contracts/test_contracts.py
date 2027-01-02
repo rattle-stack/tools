@@ -174,6 +174,8 @@ class ParseTests(unittest.TestCase):
                 let x = "unhelpful \" } fn appears() {}";
                 let y = r##" } "# fn other() {"##;
                 let z = '}';
+                let brace = b'\x7d';
+                let quote = '\u{27}';
                 // ensures { false }
                 2
             }
