@@ -529,7 +529,7 @@ pub fn signed_order<'a>(customer_key: &[u8; 32], message: &'a [u8]) -> Option<&'
     };
     Some(it.payload)
 }""",
-        ("cbor", "ed25519", "p256"),
+        ("cbor", "ed25519", "p256", "p256sign"),
         ghosts=("from std.Option use none", "from text.TextBytes use bytes", "use Rattle.stack_cose.specs as cose_spec",
                 "use Rattle.stack_cose.types as cose_types"),
     ),
@@ -767,6 +767,73 @@ pub fn open_message(
         ("aead", "chacha20", "hkdf", "hmac", "poly1305", "sha256", "x25519"),
         ghosts=("use Rattle.stack_hpke.specs as hpke_spec",),
     ),
+    "hpkep256": Library(
+        "Encrypt to a public key with HPKE and P-256",
+        "use stack_hpkep256::{Aead as HpkeAead, open_base as open_p256, seal_base as seal_p256};",
+        """/// A client seals a report to the public key of a server. This encrypts `data` in place. If the result is Some, send
+/// its two values and `data`. If it is None, send nothing: `data` is still your text.
+///
+/// `ephemeral` has to be 32 fresh random bytes for every call. Never use them before or after: using them twice gives
+/// the texts away. They also open this report, so erase them after the call. `server_key` has to be the real key of the
+/// server, from a source that you trust.
+///
+/// Everybody can see how long the text is. Pad it if that matters. Whoever gets the secret of the server later can read
+/// all old reports, so change that key from time to time. The library is not audited. Do not protect real secrets with it.
+#[total]
+pub fn seal_report(
+    server_key: &[u8; 65], ephemeral: &[u8; 32], data: &mut [u8],
+) -> Option<([u8; 65], [u8; 16])>
+    ensures readable {
+        (enc tag secret : List ℕ) → result ≡ Some (enc, tag) → hpkep256_spec.pk secret ≡ Ok server_key.now
+            → hpkep256_spec.OpenBase hpkep256_types.Aes128Gcm enc secret (bytes "shop.example report v1") []
+                (data.new ++ tag) ≡ Ok data.old
+    }
+    ensures made {
+        (enc tag : List ℕ) → result ≡ Some (enc, tag)
+            → hpkep256_spec.SealBase hpkep256_types.Aes128Gcm ephemeral.now server_key.now
+                (bytes "shop.example report v1") [] data.old ≡ Ok (enc, data.new ++ tag)
+    }
+    ensures refused {
+        result ≡ None → (data.new ≡ data.old)
+            × (why : hpkep256_types.Refusal) × (hpkep256_spec.SealBase hpkep256_types.Aes128Gcm ephemeral.now
+                server_key.now (bytes "shop.example report v1") [] data.old ≡ Err why)
+    }
+{
+    // Put the name of your own protocol here, in `open_report` and in the contracts.
+    match seal_p256(HpkeAead::Aes128Gcm, ephemeral, server_key, b"shop.example report v1", &[], data) {
+        Ok(sent) => Some(sent),
+        Err(_) => None,
+    }
+}
+
+/// The server opens a report in place. If the result is false, `data` is as it was. Then give the sender one answer,
+/// whatever the reason is.
+///
+/// Anyone with the public key can send a report, so a right one does not say who sent it. The same report opens again.
+/// Put a number into it, and remember the numbers that you have seen. Use `secret` for nothing else.
+#[total]
+pub fn open_report(secret: &[u8; 32], enc: &[u8; 65], data: &mut [u8], tag: &[u8; 16]) -> bool
+    ensures opened {
+        result ≡ true
+            → hpkep256_spec.OpenBase hpkep256_types.Aes128Gcm enc.now secret.now (bytes "shop.example report v1") []
+                (data.old ++ tag.now) ≡ Ok data.new
+    }
+    ensures accepts {
+        (text : List ℕ)
+            → hpkep256_spec.OpenBase hpkep256_types.Aes128Gcm enc.now secret.now (bytes "shop.example report v1") []
+                (data.old ++ tag.now) ≡ Ok text
+            → (result ≡ true) × (data.new ≡ text)
+    }
+    ensures kept { result ≡ false → data.new ≡ data.old }
+{
+    open_p256(HpkeAead::Aes128Gcm, enc, secret, b"shop.example report v1", &[], data, tag).is_ok()
+}""",
+        ("aead", "aesgcm", "chacha20", "hkdf", "hmac", "hpke", "p256", "p256ct", "p256dh", "p256sign", "poly1305",
+         "sha256", "shamir"),
+        ghosts=("from text.TextBytes use bytes", "use Rattle.stack_hpkep256.specs as hpkep256_spec",
+                "use Rattle.stack_hpkep256.types as hpkep256_types"),
+        rules=("from Rattle.stack_hpkep256.specs.Lemmas.RoundTrip use base-open-seal",),
+    ),
     "httpsig": Library(
         "Check and make HTTP Message Signatures with Ed25519",
         "use stack_httpsig::{Component, Parameters as RequestParameters, verify as verify_request};",
@@ -900,7 +967,7 @@ pub fn token_payload(key: &[u8], token: &[u8], payload: &mut [u8]) -> Option<usi
 {
     verify_token(key, &HS256_JWT, token, payload)
 }""",
-        ("ed25519", "hmac", "p256", "sha256"),
+        ("ed25519", "hmac", "p256", "p256sign", "sha256"),
         ghosts=("from native.List use take", "from text.TextBytes use bytes",
                 "use Rattle.stack_jws.specs as jws_spec"),
     ),

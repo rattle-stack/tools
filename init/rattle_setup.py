@@ -263,6 +263,39 @@ EXAMPLES = {
     let still_sealed = letter[0];
     let letter_ok = open_message(&sender_share, &[7u8; 32], b"my app v1", &[1u8], &mut letter, &seal_tag);
     if wrong_header || still_sealed != 0x87 || !letter_ok || letter[0] != b'h' || letter[1] != b'i'"""),
+    "hpkep256": (("seal_report", "open_report"), """// Fixed bytes, only for this example. A real program draws new random ones for each report.
+    let (report_secret, report_ephemeral) = ([11u8; 32], [12u8; 32]);
+    let report_server = [
+        0x04u8, 0x20, 0x9c, 0x31, 0x7b, 0x63, 0x79, 0x35, 0xdd, 0x3d, 0xa1, 0xc5, 0x4f, 0x63, 0x49, 0x5d,
+        0xfb, 0x31, 0xf9, 0x7d, 0x29, 0x3d, 0xf0, 0x85, 0x71, 0x03, 0x20, 0x59, 0x5c, 0x9a, 0xac, 0xb8,
+        0x3f, 0xdd, 0xe4, 0xc6, 0x9f, 0xc1, 0x7a, 0x0c, 0x74, 0xc2, 0x0c, 0xc6, 0x92, 0x66, 0x2f, 0x04,
+        0x98, 0x92, 0xba, 0x37, 0xa4, 0xba, 0x47, 0xd2, 0xc7, 0x0c, 0xd8, 0xa9, 0x99, 0x86, 0x39, 0x1f,
+        0x9b,
+    ];
+    let report_sent = [
+        0x8du8, 0xfd, 0xb4, 0x0f, 0x0e, 0x5d, 0x48, 0xba, 0x94, 0xa2, 0x57, 0xc6, 0x84, 0xb2, 0xe2, 0xc8,
+        0x81, 0x7a, 0x6e,
+    ];
+    let report_tag = [
+        0xc0u8, 0xe7, 0x4d, 0xf2, 0x4b, 0x8a, 0x7c, 0xdf, 0xe0, 0xf9, 0x13, 0xf0, 0x31, 0xb8, 0x81, 0x4e,
+    ];
+    let mut report = *b"The lock is broken.";
+    let (report_enc, report_made) = match seal_report(&report_server, &report_ephemeral, &mut report) {
+        Some(made) => made,
+        None => ([0u8; 65], [0u8; 16]),
+    };
+    let report_sealed = report == report_sent && report_made == report_tag && report_enc[0] == 0x04
+        && report_enc[1] == 0x42 && report_enc[64] == 0x01;
+    // Another secret does not open it, and then it is as it was.
+    let report_stranger = open_report(&report_ephemeral, &report_enc, &mut report, &report_made);
+    let report_kept = report == report_sent;
+    let report_opened = open_report(&report_secret, &report_enc, &mut report, &report_made);
+    let report_read = report == *b"The lock is broken.";
+    // A key that is no point of the curve. Nothing is sealed.
+    let report_refused = seal_report(&[1u8; 65], &report_ephemeral, &mut report).is_none();
+    let report_still = report == *b"The lock is broken.";
+    if !report_sealed || report_stranger || !report_kept || !report_opened || !report_read || !report_refused
+        || !report_still"""),
     "httpsig": ("admit_request", """// Signed with a public test key. Do not use the key for anything else.
     let agent_key = [
         0xaau8, 0xdf, 0x84, 0x74, 0x74, 0x22, 0x22, 0xf9, 0xbe, 0x17, 0xc1, 0x18, 0x90, 0xd2, 0xa6, 0x2c,

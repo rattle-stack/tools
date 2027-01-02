@@ -191,18 +191,18 @@ In the same way `p256sign` brings `p256`, `webpush` brings `p256sign` and `p256`
 | [bits](https://github.com/rattle-stack/core/tree/v0.21.0/bits) | Align addresses and read or write packed bit fields | — |
 | [blake2b](https://github.com/rattle-stack/core/tree/v0.21.0/blake2b) | Hash with BLAKE2b, with or without a key | — |
 | [blake2s](https://github.com/rattle-stack/core/tree/v0.21.0/blake2s) | Hash with BLAKE2s, with or without a key | — |
-| [botauth](https://github.com/rattle-stack/core/tree/v0.21.0/botauth) | Check which bot or agent sent a request, by Web Bot Auth | base64, ed25519, hmac, httpsig, json, jwk, jws, jwt, numbers, p256, sha256, sha512, tagcmp |
+| [botauth](https://github.com/rattle-stack/core/tree/v0.21.0/botauth) | Check which bot or agent sent a request, by Web Bot Auth | base64, ed25519, hmac, httpsig, json, jwk, jws, jwt, numbers, p256, p256ct, p256sign, sha256, sha512, tagcmp |
 | [bytes](https://github.com/rattle-stack/core/tree/v0.21.0/bytes) | Encode and decode unsigned words in wire order | — |
 | [calendar](https://github.com/rattle-stack/core/tree/v0.21.0/calendar) | Check leap years, month lengths and dates, and count days | — |
 | [cbor](https://github.com/rattle-stack/core/tree/v0.21.0/cbor) | Read and write deterministic CBOR | — |
 | [chacha20](https://github.com/rattle-stack/core/tree/v0.21.0/chacha20) | Encrypt with the ChaCha20 stream cipher, without authentication | — |
 | [checkpoint](https://github.com/rattle-stack/core/tree/v0.21.0/checkpoint) | Check that an entry is in a log with a signed checkpoint | base64, ed25519, hex, merkle, sha256, sha512, tagcmp |
 | [checksum](https://github.com/rattle-stack/core/tree/v0.21.0/checksum) | Compute Adler-32, Fletcher-16 and the Internet checksum | — |
-| [cose](https://github.com/rattle-stack/core/tree/v0.21.0/cose) | Check and make signed CBOR messages in the form COSE_Sign1 | cbor, ed25519, numbers, p256, sha256, sha512 |
+| [cose](https://github.com/rattle-stack/core/tree/v0.21.0/cose) | Check and make signed CBOR messages in the form COSE_Sign1 | cbor, ed25519, hmac, numbers, p256, p256ct, p256sign, sha256, sha512, tagcmp |
 | [crc](https://github.com/rattle-stack/core/tree/v0.21.0/crc) | Compute CRC-32 and CRC-16/CCITT-FALSE, whole or in pieces | — |
 | [digest](https://github.com/rattle-stack/core/tree/v0.21.0/digest) | Check and write the HTTP fields Content-Digest and Repr-Digest | base64, sha256, sha512 |
 | [ed25519](https://github.com/rattle-stack/core/tree/v0.21.0/ed25519) | Sign messages and check signatures with Ed25519 | sha512 |
-| [enroll](https://github.com/rattle-stack/core/tree/v0.21.0/enroll) | Check the registration of a passkey on the server | ed25519, hmac, json, jws, jwt, numbers, p256, passkey, sha256, sha512, tagcmp |
+| [enroll](https://github.com/rattle-stack/core/tree/v0.21.0/enroll) | Check the registration of a passkey on the server | ed25519, hmac, json, jws, jwt, numbers, p256, p256ct, p256sign, passkey, sha256, sha512, tagcmp |
 | [frames](https://github.com/rattle-stack/core/tree/v0.21.0/frames) | Read length-prefixed messages and report split or oversized frames | binary, bytes |
 | [hex](https://github.com/rattle-stack/core/tree/v0.21.0/hex) | Encode and decode hexadecimal with a proved round trip | — |
 | [hkdf](https://github.com/rattle-stack/core/tree/v0.21.0/hkdf) | Derive keys with HKDF-SHA-256 | hmac, sha256, tagcmp |
@@ -210,12 +210,13 @@ In the same way `p256sign` brings `p256`, `webpush` brings `p256sign` and `p256`
 | [hmac](https://github.com/rattle-stack/core/tree/v0.21.0/hmac) | Make and check HMAC-SHA-256 tags | sha256, tagcmp |
 | [hmac512](https://github.com/rattle-stack/core/tree/v0.21.0/hmac512) | Make and check HMAC-SHA-512 and HMAC-SHA-384 tags | sha512, tagcmp |
 | [hpke](https://github.com/rattle-stack/core/tree/v0.21.0/hpke) | Encrypt to a public key with HPKE | aead, chacha20, hkdf, hmac, poly1305, sha256, tagcmp, x25519 |
+| [hpkep256](https://github.com/rattle-stack/core/tree/v0.21.0/hpkep256) | Encrypt to a public key with HPKE and P-256 | aead, aesgcm, chacha20, hkdf, hmac, hpke, numbers, p256, p256ct, p256dh, p256sign, poly1305, sha256, shamir, tagcmp, x25519 |
 | [httpsig](https://github.com/rattle-stack/core/tree/v0.21.0/httpsig) | Check and make HTTP Message Signatures with Ed25519 | base64, ed25519, sha512 |
 | [inverse](https://github.com/rattle-stack/core/tree/v0.21.0/inverse) | Find a modular inverse, or learn that there is none | numbers |
 | [json](https://github.com/rattle-stack/core/tree/v0.21.0/json) | Read JSON strictly, without copying it | — |
-| [jwk](https://github.com/rattle-stack/core/tree/v0.21.0/jwk) | Find an Ed25519 or P-256 public key in a JSON Web Key Set | ed25519, hmac, json, jws, jwt, numbers, p256, sha256, sha512, tagcmp |
-| [jws](https://github.com/rattle-stack/core/tree/v0.21.0/jws) | Make and check signed tokens in the compact form of JWS | ed25519, hmac, numbers, p256, sha256, sha512, tagcmp |
-| [jwt](https://github.com/rattle-stack/core/tree/v0.21.0/jwt) | Check JSON Web Tokens: signature, header, dates, issuer and audience | ed25519, hmac, json, jws, numbers, p256, sha256, sha512, tagcmp |
+| [jwk](https://github.com/rattle-stack/core/tree/v0.21.0/jwk) | Find an Ed25519 or P-256 public key in a JSON Web Key Set | ed25519, hmac, json, jws, jwt, numbers, p256, p256ct, p256sign, sha256, sha512, tagcmp |
+| [jws](https://github.com/rattle-stack/core/tree/v0.21.0/jws) | Make and check signed tokens in the compact form of JWS | ed25519, hmac, numbers, p256, p256ct, p256sign, sha256, sha512, tagcmp |
+| [jwt](https://github.com/rattle-stack/core/tree/v0.21.0/jwt) | Check JSON Web Tokens: signature, header, dates, issuer and audience | ed25519, hmac, json, jws, numbers, p256, p256ct, p256sign, sha256, sha512, tagcmp |
 | [linear](https://github.com/rattle-stack/core/tree/v0.21.0/linear) | Compute vector products, squared lengths and unit directions | math |
 | [math](https://github.com/rattle-stack/core/tree/v0.21.0/math) | Compute reciprocal square roots with explicit floating-point rules | — |
 | [matrix](https://github.com/rattle-stack/core/tree/v0.21.0/matrix) | Apply and compose 2 by 2 transforms, transpose matrices and find determinants | linear, math |
@@ -229,8 +230,8 @@ In the same way `p256sign` brings `p256`, `webpush` brings `p256sign` and `p256`
 | [p256ct](https://github.com/rattle-stack/core/tree/v0.21.0/p256ct) | Multiply points of P-256 by a secret number, a building block for p256dh and p256sign | numbers, p256, sha256 |
 | [p256dh](https://github.com/rattle-stack/core/tree/v0.21.0/p256dh) | Agree on a shared secret with P-256 | hmac, numbers, p256, p256ct, p256sign, sha256, tagcmp |
 | [p256sign](https://github.com/rattle-stack/core/tree/v0.21.0/p256sign) | Sign with ECDSA P-256, and make the public key of a secret | hmac, numbers, p256, p256ct, sha256, tagcmp |
-| [paseto](https://github.com/rattle-stack/core/tree/v0.21.0/paseto) | Make and check PASETO version 4 tokens | blake2b, chacha20, ed25519, hmac, jws, numbers, p256, sha256, sha512, tagcmp |
-| [passkey](https://github.com/rattle-stack/core/tree/v0.21.0/passkey) | Check a passkey login on the server | ed25519, hmac, json, jws, jwt, numbers, p256, sha256, sha512, tagcmp |
+| [paseto](https://github.com/rattle-stack/core/tree/v0.21.0/paseto) | Make and check PASETO version 4 tokens | blake2b, chacha20, ed25519, hmac, jws, numbers, p256, p256ct, p256sign, sha256, sha512, tagcmp |
+| [passkey](https://github.com/rattle-stack/core/tree/v0.21.0/passkey) | Check a passkey login on the server | ed25519, hmac, json, jws, jwt, numbers, p256, p256ct, p256sign, sha256, sha512, tagcmp |
 | [phc](https://github.com/rattle-stack/core/tree/v0.21.0/phc) | Make and check the Argon2id strings of stored passwords | argon2, blake2b, tagcmp |
 | [poly1305](https://github.com/rattle-stack/core/tree/v0.21.0/poly1305) | Compute a Poly1305 tag under a one-time key | — |
 | [queue](https://github.com/rattle-stack/core/tree/v0.21.0/queue) | Push, pop and inspect bytes in a caller-owned circular queue | — |

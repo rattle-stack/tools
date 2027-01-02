@@ -24,13 +24,15 @@ EXPECTED_USES = {
     "bits": [], "blake2b": [], "blake2s": [],
     "botauth": ["ed25519", "httpsig", "json", "jwk", "jws", "jwt", "sha256"], "bytes": [], "calendar": [], "cbor": [], "chacha20": [],
     "checkpoint": ["base64", "ed25519", "hex", "merkle", "sha256"], "checksum": [],
-    "cose": ["cbor", "ed25519", "p256"], "crc": [], "digest": ["base64", "sha256", "sha512"],
+    "cose": ["cbor", "ed25519", "p256", "p256sign"], "crc": [], "digest": ["base64", "sha256", "sha512"],
     "ed25519": ["sha512"], "enroll": ["json", "jws", "jwt", "p256", "passkey", "sha256"],
     "frames": ["binary"], "hex": [], "hkdf": ["hmac", "sha256"],
     "hkdf512": ["hmac512", "sha512"], "hmac": ["sha256", "tagcmp"], "hmac512": ["sha512", "tagcmp"],
     "hpke": ["aead", "chacha20", "hkdf", "hmac", "poly1305", "sha256", "x25519"],
+    "hpkep256": ["aead", "aesgcm", "chacha20", "hkdf", "hmac", "hpke", "p256", "p256ct", "p256dh", "p256sign", "poly1305",
+                 "sha256", "shamir"],
     "httpsig": ["base64", "ed25519"], "inverse": ["numbers"], "json": [], "jwk": ["json", "jws", "jwt", "p256", "sha256"],
-    "jws": ["ed25519", "hmac", "p256", "sha256"], "jwt": ["hmac", "json", "jws"],
+    "jws": ["ed25519", "hmac", "p256", "p256sign", "sha256"], "jwt": ["hmac", "json", "jws"],
     "linear": ["math"], "math": [], "matrix": ["linear"],
     "merkle": ["sha256", "tagcmp"], "minisig": ["base64", "blake2b", "ed25519", "scrypt", "tagcmp"],
     "mldsa": ["sha3"],
@@ -166,7 +168,7 @@ class PackageTests(unittest.TestCase):
     def test_p256_starters_bring_what_they_call(self):
         for key, direct in (("p256ct", ("p256ct",)), ("p256sign", ("p256", "p256sign")),
                             ("p256dh", ("hkdf", "p256", "p256dh", "p256sign")),
-                            ("webpush", ("p256", "p256sign", "webpush"))):
+                            ("webpush", ("p256", "p256sign", "webpush")), ("hpkep256", ("hpkep256",))):
             self.invoke(init.main, f"site_{key}", "--with", key)
             self.assertEqual(add.inspect(Path(f"site_{key}"))[1], direct)
         self.invoke(init.main, "later")

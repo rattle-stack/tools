@@ -86,6 +86,7 @@ _CORE_TAGS = {
     "hmac": "cryptography mac authentication sha256",
     "hmac512": "cryptography mac authentication hmac sha512 sha384 hs512 hs384",
     "hpke": "cryptography hpke encryption public-key encrypt decrypt rfc9180 x25519",
+    "hpkep256": "cryptography hpke encryption public-key encrypt decrypt rfc9180 p256 secp256r1 nist-p256",
     "httpsig": "cryptography http signature verify signing ed25519 authentication bot agent rfc9421",
     "inverse": "modular-inverse arithmetic number-theory",
     "json": "parsing json text parser config rfc8259",
