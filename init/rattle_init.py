@@ -8,7 +8,7 @@ import sys
 from typing import NamedTuple
 
 
-__version__ = "0.21.0"
+__version__ = "0.22.0"
 
 
 def version_flag(parser: argparse.ArgumentParser) -> None:
@@ -68,8 +68,8 @@ _GUIDE = (
 
 # One reviewed source archive, independently selectable Bazel targets.
 # Bump the revision and checksum together after the Core verification run.
-CORE_VERSION = "0.24.0"
-CORE_SHA256 = "4e1bca9c0cdc049f1986a781edfa009e4edd4789e199ead2d85459d3d1c738cd"
+CORE_VERSION = "0.25.0"
+CORE_SHA256 = "b282dd47701a406c1540448a3d32cf3fb6ad0b0955ee90a8cd92c5a26ef6af5a"
 CORE_URL = (f"https://github.com/rattle-stack/core/releases/download/v{CORE_VERSION}/"
             f"rattlestack-core-{CORE_VERSION}.zip")
 
@@ -816,7 +816,7 @@ pub fn sign_note(seed: &[u8; 32], note: &[u8]) -> [u8; 64]
 /// Only the attestation format `none` is accepted. It proves nothing about the device, and no signature is
 /// checked. The first login shows that the user has the private key.
 ///
-/// Ed25519 keys of small order are refused, because anyone can sign for them. Core accepted them up to version 0.24.0. If
+/// Ed25519 keys of small order are refused, because anyone can sign for them. Core accepted them up to version 0.25.0. If
 /// you have stored Ed25519 keys from then, ask `has_small_order` of `stack_ed25519` about each one, and remove those for which
 /// it is true.
 #[total]
