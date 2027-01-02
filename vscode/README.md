@@ -37,7 +37,7 @@ In [Core math](https://github.com/rattle-stack/core/tree/main/math), the grammar
 
 ## Install locally
 
-Use desktop VS Code 1.85 or later. Download [Rattle and AnTT 0.3.1](https://github.com/rattle-stack/tools/releases/download/rattle-init-v0.22.0/rattle-antt.vsix), choose **Extensions → … → Install from VSIX…** and select it.
+Use desktop VS Code 1.85 or later. Download [Rattle and AnTT 0.3.1](https://github.com/rattle-stack/tools/releases/download/rattle-init-v0.23.0/rattle-antt.vsix), choose **Extensions → … → Install from VSIX…** and select it.
 
 To build a local copy with Node.js 22+ and npm, run these commands from the `vscode` directory of the Tools checkout.
 
