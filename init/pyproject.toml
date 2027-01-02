@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rattle-init"
-version = "0.18.0"
+version = "0.19.0"
 description = "Create, package and check Rattle libraries with versioned Bazel dependencies"
 requires-python = ">=3.11"
 keywords = ["rattle", "antt", "bazel", "formal-verification", "packaging"]
@@ -21,7 +21,7 @@ mcp = ["mcp==2.4.1", "rattle-contracts==0.4.0", "rattle-goals==0.3.1"]
 Documentation = "https://github.com/rattle-stack/tools/tree/main/init"
 Source = "https://github.com/rattle-stack/tools"
 Issues = "https://github.com/rattle-stack/tools/issues"
-"Core libraries" = "https://github.com/rattle-stack/core/releases/tag/v0.21.0"
+"Core libraries" = "https://github.com/rattle-stack/core/releases/tag/v0.22.0"
 "Registry" = "https://rattle-stack.github.io/registry/"
 "Author guide" = "https://github.com/rattle-stack/tools/blob/main/init/PACKAGES.md"
 "Example catalog" = "https://github.com/rattle-stack/tools/releases/download/rattle-init-v0.3.0/catalog.json"
