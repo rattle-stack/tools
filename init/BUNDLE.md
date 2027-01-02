@@ -36,9 +36,9 @@ existing path and creates this layout.
 ```text
 receiver-offline/
   bundle.json                      project, lock digest and one record per package
-  distdir/rattlestack-core-0.22.0.zip
-  licenses/rattlestack_core-0.22.0/LICENSE
-  licenses/rattlestack_core-0.22.0/NOTICE
+  distdir/rattlestack-core-0.23.0.zip
+  licenses/rattlestack_core-0.23.0/LICENSE
+  licenses/rattlestack_core-0.23.0/NOTICE
 ```
 
 `distdir/` holds only the pinned archives, each under the file name at
