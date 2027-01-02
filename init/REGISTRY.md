@@ -9,7 +9,7 @@ A Rattle project can use several libraries without adding everything an author p
 Use a Python 3.11+ virtual environment. The registry runs on GitHub Pages. It contains reviewable metadata and links to releases hosted by the original authors.
 
 ```sh
-python3 -m pip install "rattle-init==0.20.0"
+python3 -m pip install "rattle-init==0.21.0"
 rattle-stack search packet
 rattle-stack show core-binary
 rattle-stack show sample-wire@1.0.0 --json
@@ -22,7 +22,7 @@ A listing has a stable ID such as `sample-wire`. When the short name is unique, 
 Start from a new directory name. Read the upstream code and the proposed changes before applying a dependency.
 
 ```sh
-rattle-stack new headers --with core-binary@0.23.0
+rattle-stack new headers --with core-binary@0.24.0
 cd headers
 rattle-stack add sample-wire@1.0.0 --dry-run
 rattle-stack add sample-wire@1.0.0 --apply

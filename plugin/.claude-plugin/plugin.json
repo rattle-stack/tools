@@ -1,7 +1,7 @@
 {
   "name": "rattlestack",
   "displayName": "RattleStack",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "description": "Find published Rattle libraries, add them to a project by exact release and check what an upgrade changes.",
   "author": {
     "name": "RattleStack",
