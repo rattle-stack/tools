@@ -34,7 +34,7 @@ EXPECTED_USES = {
     "hpke": ["aead", "chacha20", "hkdf", "hmac", "poly1305", "sha256", "x25519"],
     "hpkep256": ["aead", "aesgcm", "chacha20", "hkdf", "hmac", "hpke", "p256", "p256ct", "p256dh", "p256sign", "poly1305",
                  "sha256", "shamir"],
-    "httpsig": ["base64", "ed25519"], "inverse": ["numbers"], "json": [], "jwk": ["json", "jws", "jwt", "p256", "sha256"],
+    "httpsig": ["base64", "ed25519"], "inverse": ["numbers"], "ipaddr": ["hex"], "json": [], "jwk": ["json", "jws", "jwt", "p256", "sha256"],
     "jws": ["ed25519", "hmac", "p256", "p256ct", "p256sign", "sha256"], "jwt": ["hmac", "json", "jws"],
     "linear": ["math"], "math": [], "matrix": ["linear"],
     "merkle": ["sha256", "tagcmp"], "minisig": ["base64", "blake2b", "ed25519", "scrypt", "tagcmp"],
@@ -48,7 +48,7 @@ EXPECTED_USES = {
     "tagcmp": [], "text": [], "varint": [],
     "webhook": ["ascii", "base64", "hex", "hmac", "sha256", "tagcmp"],
     "webpush": ["aesgcm", "hkdf", "hmac", "json", "jws", "jwt", "p256", "p256ct", "p256dh", "p256sign", "sha256", "shamir"],
-    "x25519": [], "xwing": ["mlkem", "sha3", "x25519"],
+    "weburl": ["hex", "ipaddr"], "x25519": [], "xwing": ["mlkem", "sha3", "x25519"],
 }
 
 
@@ -64,12 +64,14 @@ def expected_closure(names):
 def paired(names):
     """What a new project selects. The starter for enroll also names a type of passkey, and botauth one of httpsig. That
     for attest names types of enroll and passkey, and that for cwt the public key of ed25519. Those for p256dh and
-    webpush call or name p256sign, whose starter calls p256, and p256dh calls hkdf."""
+    webpush call or name p256sign, whose starter calls p256, and p256dh calls hkdf. That for weburl calls the
+    starter for ipaddr."""
     signs = not {"p256dh", "p256sign", "webpush"}.isdisjoint(names)
     return tuple(key for key in EXPECTED_USES if key in names or key == "enroll" and "attest" in names
                  or key == "passkey" and not {"attest", "enroll"}.isdisjoint(names)
                  or key == "ed25519" and "cwt" in names
                  or key == "httpsig" and "botauth" in names or key == "hkdf" and "p256dh" in names
+                 or key == "ipaddr" and "weburl" in names
                  or key in ("p256", "p256sign") and signs)
 
 
@@ -178,6 +180,16 @@ class PackageTests(unittest.TestCase):
             self.invoke(init.main, f"later_{key}")
             self.invoke(add.main, "--project", f"later_{key}", key)
             self.assertEqual(add.inspect(Path(f"later_{key}"))[1], (key,))
+
+    def test_weburl_brings_ipaddr_to_a_new_project_only(self):
+        self.invoke(init.main, "fetcher", "--with", "weburl")
+        self.assertEqual(add.inspect(Path("fetcher"))[1], ("ipaddr", "weburl"))
+        source = Path("fetcher/src/lib.rt").read_text(encoding="utf-8")
+        self.assertEqual(source.count("pub fn address_to_connect("), 1)
+        self.assertEqual(source.count("ghost { use Rattle.stack_ipaddr.specs as ipaddr_spec };"), 1)
+        self.invoke(init.main, "later")
+        self.invoke(add.main, "--project", "later", "weburl")
+        self.assertEqual(add.inspect(Path("later"))[1], ("weburl",))
 
     def test_p256_starters_bring_what_they_call(self):
         for key, direct in (("p256ct", ("p256ct",)), ("p256sign", ("p256", "p256sign")),

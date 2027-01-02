@@ -91,6 +91,7 @@ _CORE_TAGS = {
     "hpkep256": "cryptography hpke encryption public-key encrypt decrypt rfc9180 p256 secp256r1 nist-p256",
     "httpsig": "cryptography http signature verify signing ed25519 authentication bot agent rfc9421",
     "inverse": "modular-inverse arithmetic number-theory",
+    "ipaddr": "networking ip ipv4 ipv6 address cidr network ssrf allowlist blocklist dns rebinding rfc4291 rfc5952",
     "json": "parsing json text parser config rfc8259",
     "jwk": "cryptography jwk jwks key-set public-key ed25519 p256 es256 jwt login rfc7517",
     "jws": "cryptography token jws jwt signature sign verify hs256 eddsa es256",
@@ -128,6 +129,7 @@ _CORE_TAGS = {
     "varint": "encoding leb128 varint integers protobuf wasm",
     "webhook": "cryptography webhook github stripe signature verify hmac http authentication",
     "webpush": "cryptography web-push push notification vapid browser encryption http rfc8291 rfc8292",
+    "weburl": "networking url uri http https parsing host port ssrf webhook link-preview rfc3986 whatwg",
     "x25519": "cryptography key-exchange diffie-hellman curve25519",
     "xwing": "cryptography kem key-exchange post-quantum hybrid x-wing x25519 ml-kem encapsulation",
 }

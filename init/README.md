@@ -177,6 +177,7 @@ selects `ed25519`, because the contract of its starter names the public key from
 
 In the same way `p256sign` brings `p256`, `webpush` brings `p256sign` and `p256`, and `p256dh` brings `hkdf`,
 `p256sign` and `p256`. `p256ct` is a building block of these. To sign or to agree on a key, take the others.
+`weburl` brings `ipaddr`, because its starter calls the one for `ipaddr`.
 
 | Library | What it does | Also builds |
 | --- | --- | --- |
@@ -216,6 +217,7 @@ In the same way `p256sign` brings `p256`, `webpush` brings `p256sign` and `p256`
 | [hpkep256](https://github.com/rattle-stack/core/tree/v0.23.0/hpkep256) | Encrypt to a public key with HPKE and P-256 | aead, aesgcm, chacha20, hkdf, hmac, hpke, numbers, p256, p256ct, p256dh, p256sign, poly1305, sha256, shamir, tagcmp, x25519 |
 | [httpsig](https://github.com/rattle-stack/core/tree/v0.23.0/httpsig) | Check and make HTTP Message Signatures with Ed25519 | base64, ed25519, sha512 |
 | [inverse](https://github.com/rattle-stack/core/tree/v0.23.0/inverse) | Find a modular inverse, or learn that there is none | numbers |
+| [ipaddr](https://github.com/rattle-stack/core/tree/v0.23.0/ipaddr) | Read and write IP addresses, and tell which are globally reachable | hex |
 | [json](https://github.com/rattle-stack/core/tree/v0.23.0/json) | Read JSON strictly, without copying it | — |
 | [jwk](https://github.com/rattle-stack/core/tree/v0.23.0/jwk) | Find an Ed25519 or P-256 public key in a JSON Web Key Set | ed25519, hmac, json, jws, jwt, numbers, p256, p256ct, p256sign, sha256, sha512, tagcmp |
 | [jws](https://github.com/rattle-stack/core/tree/v0.23.0/jws) | Make and check signed tokens in the compact form of JWS | ed25519, hmac, numbers, p256, p256ct, p256sign, sha256, sha512, tagcmp |
@@ -253,6 +255,7 @@ In the same way `p256sign` brings `p256`, `webpush` brings `p256sign` and `p256`
 | [varint](https://github.com/rattle-stack/core/tree/v0.23.0/varint) | Read and write LEB128 variable-length integers | — |
 | [webhook](https://github.com/rattle-stack/core/tree/v0.23.0/webhook) | Check signed webhooks from GitHub, Stripe and Standard Webhooks | ascii, base64, hex, hmac, sha256, tagcmp |
 | [webpush](https://github.com/rattle-stack/core/tree/v0.23.0/webpush) | Encrypt Web Push notifications, and sign their VAPID tokens | aesgcm, ed25519, hkdf, hmac, json, jws, jwt, numbers, p256, p256ct, p256dh, p256sign, sha256, sha512, shamir, tagcmp |
+| [weburl](https://github.com/rattle-stack/core/tree/v0.23.0/weburl) | Read http and https URLs strictly, for servers that fetch what a user gives | hex, ipaddr |
 | [x25519](https://github.com/rattle-stack/core/tree/v0.23.0/x25519) | Agree on a shared secret with X25519 | — |
 | [xwing](https://github.com/rattle-stack/core/tree/v0.23.0/xwing) | Agree on a shared secret with X25519 and ML-KEM-768 together | mlkem, sha3, tagcmp, x25519 |
 

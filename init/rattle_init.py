@@ -1031,6 +1031,86 @@ pub fn undo_multiplier(a: u32, m: u32) -> (u32, bool)
         ("numbers",),
         ghosts=("from native.Gcd use gcd",),
     ),
+    "ipaddr": Library(
+        "Read and write IP addresses, and tell which are globally reachable",
+        "use stack_ipaddr::{Address, Network, is_global, read_address, unmapped};",
+        """/// The address to connect to, if a DNS lookup gave `found`. None if a server must not connect to it, because it is not
+/// globally reachable or is in one of the networks in the list.
+///
+/// Connect to the address that you get, and not to the name: a second lookup can give another one. Ask for every address
+/// that you may use, and do all of it again for each redirect.
+///
+/// The registries call the networks in the list global, but they lead inside: the first at Azure, the others at Google
+/// Cloud. The list is not complete. Add the public networks of your own, and the prefix of your own NAT64 if you have one.
+/// The prover compares the list in the contract with the numbers in the code.
+#[total]
+pub fn address_to_connect(found: Address) -> Option<Address>
+    ensures global {
+        (to : ipaddr_types.Address) → result ≡ Some to → (to ≡ ipaddr_spec.unmapped found) × (ipaddr_spec.global to ≡ true)
+    }
+    ensures exact {
+        (to : ipaddr_types.Address) → result ≡ Some to
+            ↔ (to ≡ ipaddr_spec.unmapped found) × (ipaddr_spec.global to ≡ true)
+                × Each (λ (network : ipaddr_types.Address × ℕ). (ipaddr_spec.Contains network.0 network.1 to → ⊥)
+                        × (ipaddr_spec.Contains (ipaddr_types.V6 (ipaddr_spec.ip6 [ 0x64, 0xff9b ])) 96 to
+                            → ipaddr_spec.Contains network.0 network.1 (ipaddr_types.V4 (ipaddr_spec.value to % 2 ^ 32))
+                            → ⊥))
+                    [ (ipaddr_types.V4 (ipaddr_spec.ip 168 63 129 16), 32),
+                        (ipaddr_types.V4 (ipaddr_spec.ip 199 36 153 4), 30),
+                        (ipaddr_types.V4 (ipaddr_spec.ip 199 36 153 8), 30),
+                        (ipaddr_types.V6 (ipaddr_spec.ip6 [ 0x2600, 0x2d00, 2, 0x1000 ]), 56),
+                        (ipaddr_types.V6 (ipaddr_spec.ip6 [ 0x2600, 0x2d00, 2, 0x2000 ]), 56) ]
+    }
+{
+    let to = unmapped(found);
+    let allowed = is_global(to)
+        && outside(Address::V4(0xa83f_8110), 32, to)
+        && outside(Address::V4(0xc724_9904), 30, to)
+        && outside(Address::V4(0xc724_9908), 30, to)
+        && outside(Address::V6(0x2600_2d00_0002_1000_0000_0000_0000_0000), 56, to)
+        && outside(Address::V6(0x2600_2d00_0002_2000_0000_0000_0000_0000), 56, to);
+    if allowed { Some(to) } else { None }
+}
+
+/// The same for an address as text. None also if the text is no address: 0177.0.0.1 is refused, because some programs read
+/// 127.0.0.1 and others 177.0.0.1.
+#[total]
+pub fn text_to_connect(text: &[u8]) -> Option<Address>
+    ensures global { (to : ipaddr_types.Address) → result ≡ Some to → ipaddr_spec.global to ≡ true }
+    ensures read {
+        (to : ipaddr_types.Address) → result ≡ Some to
+            → (found : ipaddr_types.Address) × ipaddr_spec.IsAddress found text.now × (to ≡ ipaddr_spec.unmapped found)
+    }
+{
+    let found = read_address(text)?;
+    let to = address_to_connect(found)?;
+    prove! { to ≡ ipaddr_spec.unmapped found };
+    Some(to)
+}
+
+/// Whether an address is outside of a network. NAT64 takes 64:ff9b::a.b.c.d to a.b.c.d, so that has to be outside too.
+#[total]
+fn outside(start: Address, length: u8, to: Address) -> bool
+    requires { ipaddr_spec.IsNetwork start length }
+    ensures exact {
+        result ≡ true
+            ↔ (ipaddr_spec.Contains start length to → ⊥)
+                × (ipaddr_spec.Contains (ipaddr_types.V6 (ipaddr_spec.ip6 [ 0x64, 0xff9b ])) 96 to
+                    → ipaddr_spec.Contains start length (ipaddr_types.V4 (ipaddr_spec.value to % 2 ^ 32)) → ⊥)
+    }
+{
+    let Some(network) = Network::new(start, length) else { return false; };
+    if let Address::V6(a) = to {
+        if a >> 32 == 0x64_ff9b_0000_0000_0000_0000 && network.contains(Address::V4((a % 0x1_0000_0000) as u32)) {
+            return false;
+        }
+    }
+    !network.contains(to)
+}""",
+        ("hex",),
+        ghosts=("from Rattle.core.specs.Sequences.Array use Each", "use Rattle.stack_ipaddr.specs as ipaddr_spec",
+                "use Rattle.stack_ipaddr.types as ipaddr_types"),
+    ),
     "json": Library(
         "Read JSON strictly, without copying it",
         "use stack_json::{Lookup, parse};",
@@ -1835,6 +1915,44 @@ pub fn push_request(
                "from Rattle.stack_webpush.specs.Lemmas.Messages use open-seal",
                "from native.List use take_of_length-le"),
     ),
+    "weburl": Library(
+        "Read http and https URLs strictly, for servers that fetch what a user gives",
+        "use stack_weburl::{Host as UrlHost, Scheme as UrlScheme, WebUrl, read as read_url};",
+        """/// A URL that a user gave, if a server may try to fetch it: https, port 443, and a name or an address that
+/// `address_to_connect` lets through. Some does not mean that it is safe to connect to a name.
+///
+/// If the host is a name, look it up once. Give every address to `address_to_connect`, also one that stands in the URL, and
+/// connect to what comes back. Keep the name: send `authority` as the Host header, and check the certificate against `host`.
+/// Use no proxy, because it looks the name up again. Follow no redirect without doing all of this for its URL.
+///
+/// For an address in the URL, the contract here says only that it is globally reachable. The list of networks is in the contract
+/// of `address_to_connect`, so give that address to it too.
+#[total]
+pub fn url_to_fetch(text: &[u8]) -> Option<WebUrl<'_>>
+    ensures allowed {
+        (url : weburl_types.WebUrl) → result ≡ Some url
+            → weburl_spec.IsUrl url text.now × (url.scheme ≡ weburl_types.Https) × (url.port ≡ 443)
+                × ((address : ipaddr_types.Address) → url.host ≡ weburl_types.Address address
+                    → ipaddr_spec.global (ipaddr_spec.unmapped address) ≡ true)
+    }
+    ensures names {
+        (url : weburl_types.WebUrl) (name : _) → weburl_spec.IsUrl url text.now → url.scheme ≡ weburl_types.Https
+            → url.port ≡ 443 → url.host ≡ weburl_types.Name name → result ≡ Some url
+    }
+{
+    let url = read_url(text)?;
+    if url.scheme != UrlScheme::Https || url.port != 443 {
+        return None;
+    }
+    if let UrlHost::Address(address) = url.host {
+        address_to_connect(address)?;
+    }
+    Some(url)
+}""",
+        ("hex", "ipaddr"),
+        ghosts=("use Rattle.stack_ipaddr.specs as ipaddr_spec", "use Rattle.stack_ipaddr.types as ipaddr_types",
+                "use Rattle.stack_weburl.specs as weburl_spec", "use Rattle.stack_weburl.types as weburl_types"),
+    ),
     "x25519": Library(
         "Agree on a shared secret with X25519",
         "use stack_x25519::x25519_base;",
@@ -1899,7 +2017,8 @@ pub fn xwing_receive(seed: &[u8; 32], ciphertext: &[u8; 1120]) -> Option<[u8; 32
 # The starter for a library on the left also uses the ones on the right, and Rattle code can only name its direct
 # dependencies. So a new project selects them all.
 COMPANIONS = {"attest": ("enroll",), "botauth": ("httpsig",), "cwt": ("ed25519",), "enroll": ("passkey",),
-              "p256dh": ("hkdf", "p256sign"), "p256sign": ("p256",), "webpush": ("p256sign",)}
+              "p256dh": ("hkdf", "p256sign"), "p256sign": ("p256",), "webpush": ("p256sign",),
+              "weburl": ("ipaddr",)}
 
 
 def with_companions(libs) -> tuple[str, ...]:

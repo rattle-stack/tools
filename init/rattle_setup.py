@@ -394,6 +394,22 @@ EXAMPLES = {
     "inverse": ("undo_multiplier", """let (undo, exists) = undo_multiplier(3, 11);
     let (_, none) = undo_multiplier(2, 4);
     if !exists || undo != 4 || none"""),
+    "ipaddr": ("text_to_connect", """// An IPv4 address in an IPv6 one comes back as the IPv4 address.
+    let server_found = match (text_to_connect(b"::ffff:8.8.8.8"), text_to_connect(b"8.8.8.8")) {
+        (Some(mapped), Some(plain)) => mapped == plain,
+        _ => false,
+    };
+    let six_found = text_to_connect(b"2606:4700:4700::1111").is_some() && text_to_connect(b"64:ff9b::8.8.8.8").is_some();
+    // The metadata service of a cloud, this computer, a private network, and an octal number.
+    let inside_reached = text_to_connect(b"169.254.169.254").is_some()
+        || text_to_connect(b"::ffff:169.254.169.254").is_some() || text_to_connect(b"::ffff:127.0.0.1").is_some()
+        || text_to_connect(b"::1").is_some() || text_to_connect(b"10.0.0.1").is_some()
+        || text_to_connect(b"0177.0.0.1").is_some();
+    // Global by the registries, but in the list. The third is the first in the form of NAT64.
+    let listed_reached = text_to_connect(b"168.63.129.16").is_some()
+        || text_to_connect(b"::ffff:168.63.129.16").is_some() || text_to_connect(b"64:ff9b::168.63.129.16").is_some()
+        || text_to_connect(b"199.36.153.11").is_some() || text_to_connect(b"2600:2d00:2:1000::1").is_some();
+    if !server_found || !six_found || inside_reached || listed_reached"""),
     "json": ("number_field", """let listen_port = match number_field(b"{\\"host\\": \\"::1\\", \\"port\\": 8080}", b"port") {
         Some(number) => number,
         None => 0,
@@ -838,6 +854,19 @@ EXAMPLES = {
         &[b'a'; 512], 1800000000,
     ).is_some();
     if !push_made || push_stranger || push_late || push_long || !push_others"""),
+    "weburl": ("url_to_fetch", """let hook_port = match url_to_fetch(b"https://good.example/hook?id=7") {
+        Some(url) => url.port,
+        None => 0,
+    };
+    // The metadata service of a cloud, and this computer in four spellings.
+    let inside_fetched = url_to_fetch(b"https://169.254.169.254/latest/meta-data/").is_some()
+        || url_to_fetch(b"https://[::ffff:127.0.0.1]/").is_some() || url_to_fetch(b"https://0177.0.0.1/").is_some()
+        || url_to_fetch(b"https://2130706433/").is_some() || url_to_fetch(b"https://127.1/").is_some();
+    // Some programs find good.example in these, and others find evil.example.
+    let two_hosts = url_to_fetch(b"https://good.example\\\\@evil.example/").is_some()
+        || url_to_fetch(b"https://good.example@evil.example/").is_some();
+    if hook_port != 443 || url_to_fetch(b"https://8.8.8.8/").is_none() || inside_fetched || two_hosts
+        || url_to_fetch(b"http://good.example/").is_some() || url_to_fetch(b"https://good.example:22/").is_some()"""),
     "x25519": ("public_key", """let sent = public_key(&[5u8; 32]);
     if sent[0] != 0x50 || sent[31] != 0x5d"""),
     "xwing": (("xwing_public_key", "xwing_send", "xwing_receive"), """// Fixed bytes, only for this example. A real program must bring fresh random bytes from a generator that is
