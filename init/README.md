@@ -201,6 +201,7 @@ In the same way `p256sign` brings `p256`, `webpush` brings `p256sign` and `p256`
 | [chacha20](https://github.com/rattle-stack/core/tree/v0.24.0/chacha20) | Encrypt with the ChaCha20 stream cipher, without authentication | — |
 | [checkpoint](https://github.com/rattle-stack/core/tree/v0.24.0/checkpoint) | Check that an entry is in a log with a signed checkpoint | base64, ed25519, hex, merkle, sha256, sha512, tagcmp |
 | [checksum](https://github.com/rattle-stack/core/tree/v0.24.0/checksum) | Compute Adler-32, Fletcher-16 and the Internet checksum | — |
+| [codeflow](https://github.com/rattle-stack/core/tree/v0.24.0/codeflow) | Check redirect URIs and PKCE in an OAuth authorization server | ed25519, hex, hmac, ipaddr, jws, numbers, p256, p256ct, p256sign, sha256, sha512, tagcmp, weburl |
 | [cose](https://github.com/rattle-stack/core/tree/v0.24.0/cose) | Check and make signed CBOR messages in the form COSE_Sign1 | cbor, ed25519, hmac, numbers, p256, p256ct, p256sign, sha256, sha512, tagcmp |
 | [crc](https://github.com/rattle-stack/core/tree/v0.24.0/crc) | Compute CRC-32 and CRC-16/CCITT-FALSE, whole or in pieces | — |
 | [cwt](https://github.com/rattle-stack/core/tree/v0.24.0/cwt) | Check and make CBOR Web Tokens with Ed25519 or ES256 | cbor, cose, ed25519, hmac, numbers, p256, p256ct, p256sign, sha256, sha512, tagcmp |
@@ -223,6 +224,7 @@ In the same way `p256sign` brings `p256`, `webpush` brings `p256sign` and `p256`
 | [jws](https://github.com/rattle-stack/core/tree/v0.24.0/jws) | Make and check signed tokens in the compact form of JWS | ed25519, hmac, numbers, p256, p256ct, p256sign, sha256, sha512, tagcmp |
 | [jwt](https://github.com/rattle-stack/core/tree/v0.24.0/jwt) | Check JSON Web Tokens: signature, header, dates, issuer and audience | ed25519, hmac, json, jws, numbers, p256, p256ct, p256sign, sha256, sha512, tagcmp |
 | [linear](https://github.com/rattle-stack/core/tree/v0.24.0/linear) | Compute vector products, squared lengths and unit directions | math |
+| [localgate](https://github.com/rattle-stack/core/tree/v0.24.0/localgate) | Decide whether a request from a browser may reach a local server | — |
 | [math](https://github.com/rattle-stack/core/tree/v0.24.0/math) | Compute reciprocal square roots with explicit floating-point rules | — |
 | [matrix](https://github.com/rattle-stack/core/tree/v0.24.0/matrix) | Apply and compose 2 by 2 transforms, transpose matrices and find determinants | linear, math |
 | [merkle](https://github.com/rattle-stack/core/tree/v0.24.0/merkle) | Check that an entry is in a public log, and that the log only grew | sha256, tagcmp |

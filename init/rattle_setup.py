@@ -185,6 +185,33 @@ EXAMPLES = {
     if !published || entry_published(log_key, b"log.example/one", log_note, b"b", 0, &note_path)"""),
     "checksum": ("trailer_matches", """let zlib_body = [b'a', b'b', b'c'];
     if !trailer_matches(&zlib_body, 0x024d0127) || trailer_matches(&zlib_body, 0x024d0126)"""),
+    "codeflow": (("may_register", "authorize", "redeem"), """let redirects: [&[u8]; 3] = [b"https://good.example/cb", b"http://127.0.0.1/cb", b"com.example.app:/cb"];
+    let registered_right = may_register(false, redirects[0]) && may_register(true, redirects[1]) && may_register(true, redirects[2]);
+    let registered_wrong = may_register(false, redirects[1]) || may_register(false, redirects[2])
+        || may_register(true, b"http://good.example/cb") || may_register(true, b"javascript:/cb");
+    // The verifier and the challenge are those of RFC 7636, appendix B.
+    let pkce_verifier: &[u8] = b"dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+    let pkce_challenge: &[u8] = b"E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+    let redirect_sent = match authorize(&redirects, b"https://good.example/cb", Some(pkce_challenge), Some(b"S256")) {
+        Ok(kept) => kept == pkce_challenge,
+        Err(_) => false,
+    };
+    // Another port passes only for the address of this computer.
+    let port_passes = authorize(&redirects, b"http://127.0.0.1:51004/cb", Some(pkce_challenge), Some(b"S256")).is_ok();
+    let wrong_passes = authorize(&redirects, b"https://good.example:444/cb", Some(pkce_challenge), Some(b"S256")).is_ok()
+        || authorize(&redirects, b"https://good.example/cb/", Some(pkce_challenge), Some(b"S256")).is_ok()
+        || authorize(&redirects, b"https://good.example/cb", Some(pkce_challenge), Some(b"plain")).is_ok()
+        || authorize(&redirects, b"https://good.example/cb", Some(pkce_challenge), None).is_ok()
+        || authorize(&redirects, b"https://good.example/cb", None, None).is_ok();
+    let code_redeemed = redeem(Some(pkce_challenge), Some(pkce_verifier), redirects[0], Some(redirects[0]), false)
+        && redeem(Some(pkce_challenge), Some(pkce_verifier), redirects[0], None, true);
+    // Another verifier, none, one without a challenge, another redirect URI, and none.
+    let wrong_redeemed = redeem(Some(pkce_challenge), Some(pkce_challenge), redirects[0], Some(redirects[0]), false)
+        || redeem(Some(pkce_challenge), None, redirects[0], Some(redirects[0]), false)
+        || redeem(None, Some(pkce_verifier), redirects[0], Some(redirects[0]), false)
+        || redeem(Some(pkce_challenge), Some(pkce_verifier), b"http://127.0.0.1:1/cb", Some(b"http://127.0.0.1:2/cb"), false)
+        || redeem(Some(pkce_challenge), Some(pkce_verifier), redirects[0], None, false);
+    if !registered_right || registered_wrong || !redirect_sent || !port_passes || wrong_passes || !code_redeemed || wrong_redeemed"""),
     "cose": ("signed_order", r"""// Made with a public test key. Do not use the key for anything else.
     let order_key = [
         0x6bu8, 0x5b, 0x4e, 0xf2, 0x26, 0xd1, 0x16, 0xd2, 0x83, 0x0e, 0x3b, 0xd1, 0xd5, 0x15, 0xd0, 0xa9,
@@ -277,7 +304,27 @@ EXAMPLES = {
         Some(_) => true,
         None => false,
     };
-    if !enrolled || old_enrollment"""),
+    // The same with an Ed25519 key. 32 zeros are one of small order, for which anyone can sign. With 3 in front it is another key.
+    let mut enroll_weak = [
+        0xa3u8, 0x63, 0x66, 0x6d, 0x74, 0x64, 0x6e, 0x6f, 0x6e, 0x65, 0x67, 0x61, 0x74, 0x74, 0x53, 0x74,
+        0x6d, 0x74, 0xa0, 0x68, 0x61, 0x75, 0x74, 0x68, 0x44, 0x61, 0x74, 0x61, 0x58, 0x75, 0xbf, 0xab,
+        0xc3, 0x74, 0x32, 0x95, 0x8b, 0x06, 0x33, 0x60, 0xd3, 0xad, 0x64, 0x61, 0xc9, 0xc4, 0x73, 0x5a,
+        0xe7, 0xf8, 0xed, 0xd4, 0x65, 0x92, 0xa5, 0xe0, 0xf0, 0x14, 0x52, 0xb2, 0xe4, 0xb5, 0x45, 0x00,
+        0x00, 0x00, 0x07, 0xff, 0xbc, 0x20, 0x3c, 0x86, 0x83, 0xae, 0xdb, 0xdf, 0xe1, 0x3d, 0xc8, 0x28,
+        0x92, 0xae, 0x4c, 0x00, 0x14, 0xb3, 0x66, 0x88, 0xeb, 0x01, 0x05, 0x63, 0x2d, 0x02, 0xfc, 0x34,
+        0x18, 0x92, 0xe1, 0x21, 0xd3, 0xa8, 0xfb, 0x35, 0x81, 0xa4, 0x01, 0x01, 0x03, 0x27, 0x20, 0x06,
+        0x21, 0x58, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00,
+    ];
+    let weak_enrolled = passkey_registration(
+        b"example.org", b"https://example.org", &enroll_challenge, enroll_client, &enroll_weak,
+    ).is_some();
+    enroll_weak[115] = 3;
+    let other_enrolled = passkey_registration(
+        b"example.org", b"https://example.org", &enroll_challenge, enroll_client, &enroll_weak,
+    ).is_some();
+    if !enrolled || old_enrollment || weak_enrolled || !other_enrolled"""),
     "frames": ("next_message", """let (again, announced, waiting) = next_message(&[0u8, 2, b'A'], 0, false);
     let (frame_end, payload, received) = next_message(&[0u8, 2, b'A', b'B'], again, true);
     let (original, too_long, rejected) = next_message(&[4u8, 1], 0, false);
@@ -455,6 +502,21 @@ EXAMPLES = {
     if login_size != 38 || !login_expired"""),
     "linear": ("direction", """let (x, y) = direction(1.0f32, 0.0f32);
     if x.to_bits() != 0x3f800000 || y.to_bits() != 0"""),
+    "localgate": (("local_status", "local_status_with"), """// A program that is not a browser, and a page of the server itself.
+    let gate_open = local_status(8080, &[b"localhost:8080"], &[], &[]) == 200
+        && local_status(8080, &[b"127.0.0.1:8080"], &[b"http://127.0.0.1:8080"], &[b"same-origin"]) == 200;
+    // DNS rebinding, a page of another site with its Origin and without, and the address of all networks.
+    let gate_shut = local_status(8080, &[b"evil.example:8080"], &[b"http://evil.example:8080"], &[]) == 403
+        && local_status(8080, &[b"localhost:8080"], &[b"http://localhost.evil.example"], &[]) == 403
+        && local_status(8080, &[b"localhost:8080"], &[], &[b"cross-site"]) == 403
+        && local_status(8080, &[b"0.0.0.0:8080"], &[], &[]) == 403;
+    let gate_hosts = local_status(8080, &[], &[], &[]) == 400
+        && local_status(8080, &[b"localhost:8080", b"evil.example"], &[], &[]) == 400;
+    // A page on the list passes, and another one does not. An entry with a slash at the end is a mistake.
+    let gate_list = local_status_with(8080, &[b"https://app.example"], &[b"localhost:8080"], &[b"https://app.example"], &[]) == 200
+        && local_status_with(8080, &[b"https://app.example"], &[b"localhost:8080"], &[b"https://evil.example"], &[]) == 403
+        && local_status_with(8080, &[b"https://app.example/"], &[b"localhost:8080"], &[], &[]) == 500;
+    if !gate_open || !gate_shut || !gate_hosts || !gate_list || local_status(0, &[b"localhost:0"], &[], &[]) != 500"""),
     "math": ("inverse_length", "if inverse_length(4.0f32).to_bits() != 0x3f000000"),
     "matrix": ("from_axes", """let (xx, xy, yx, yy) = from_axes((2.0f32, 3.0f32), (5.0f32, 7.0f32));
     if xx != 2.0f32 || xy != 5.0f32 || yx != 3.0f32 || yy != 7.0f32"""),

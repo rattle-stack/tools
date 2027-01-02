@@ -194,7 +194,8 @@ pub fn extend_length(prefix: u32, byte: u8) -> (u32, bool)
 /// the other user out.
 ///
 /// The sender chooses the format. A server that also takes the format `none`, as the starter `passkey_registration` does,
-/// has only what `none` gives. And nothing here says what device made the key.
+/// has only what `none` gives. And nothing here says what device made the key. Ed25519 keys of small order are refused,
+/// because anyone can sign for them.
 #[total]
 pub fn attested_registration<'a>(
     rp_id: &[u8], origin: &[u8], challenge: &[u8], client_data: &[u8], attestation_object: &'a [u8],
@@ -531,6 +532,100 @@ pub fn trailer_matches(data: &[u8], trailer: u32) -> bool
 }""",
         ghosts=("use Rattle.stack_checksum.specs as checksum_spec",),
     ),
+    "codeflow": Library(
+        "Check redirect URIs and PKCE in an OAuth authorization server",
+        "use stack_codeflow::{Kind as RedirectKind, Pkce, Policy as PkcePolicy, check_request as check_challenge};\n"
+        "use stack_codeflow::{check_token as check_verifier, redirect_allowed, redirect_kind};",
+        """/// Whether a client may register this redirect URI. `native`: you know that the client is an app on a phone or a computer.
+/// That a client says so itself proves nothing.
+#[total]
+pub fn may_register(native: bool, uri: &[u8]) -> bool
+    ensures checked {
+        result ≡ true
+            → codeflow_spec.IsRedirect codeflow_types.Https uri.now
+                ⊎ ((native ≡ true) × ((kind : codeflow_types.Kind) × codeflow_spec.IsRedirect kind uri.now))
+    }
+{
+    match redirect_kind(uri) {
+        Some(RedirectKind::Https) => true,
+        Some(RedirectKind::Loopback) | Some(RedirectKind::Private) => native,
+        None => false,
+    }
+}
+
+/// What to do with an authorization request that is refused.
+#[derive(Copy, Clone, PartialEq, Eq)]
+#[total]
+pub enum Refused {
+    /// Show an error to the person. Never redirect to this URI.
+    ShowError,
+    /// The redirect URI is right, and PKCE is not. Send `invalid_request` to the client at this URI.
+    TellClient,
+}
+
+/// Check an authorization request. `registered` is what this client has registered. Decode the parameters once before the
+/// call, and refuse a request that has one of them twice.
+///
+/// After Ok, let the person sign in and agree. Then store four things with the new code: the challenge that comes back, the
+/// client, the redirect URI as it was sent, and the time.
+#[total]
+pub fn authorize<'a>(
+    registered: &[&[u8]], redirect: &[u8], challenge: Option<&'a [u8]>, method: Option<&[u8]>,
+) -> Result<&'a [u8], Refused>
+    ensures checked {
+        (stored : _) → result ≡ Ok stored
+            → codeflow_spec.Allowed registered.now redirect.now × codeflow_spec.IsChallenge stored.now
+                × (challenge ≡ Some stored)
+                × ((name : RefValue (List ℕ)) × (method ≡ Some name) × (name.now ≡ [ 83, 50, 53, 54 ])) -- S256
+    }
+    ensures told { result ≡ Err types.TellClient → codeflow_spec.Allowed registered.now redirect.now }
+{
+    if !redirect_allowed(registered, redirect) {
+        return Err(Refused::ShowError);
+    }
+    match check_challenge(PkcePolicy::Required, challenge, method) {
+        Ok(Some(stored)) => Ok(stored),
+        Ok(None) => Err(Refused::TellClient),
+        Err(_) => Err(Refused::TellClient),
+    }
+}
+
+/// Check a token request. `stored` and `redirect_before` are what you stored with the code. `may_leave_out` is true only for a
+/// client that follows OAuth 2.1, which has no `redirect_uri` in this request.
+///
+/// Do this yourself before the call: look the code up, and refuse it if you do not know it, if it is older than a few minutes
+/// or if it belongs to another client. If a client has a secret or a key, check that too. A code counts only once. Mark it as used in
+/// one step with the lookup, so that two requests at the same time cannot both have it. If it comes again, refuse the
+/// request and revoke the tokens that came from it.
+#[total]
+pub fn redeem(
+    stored: Option<&[u8]>, verifier: Option<&[u8]>, redirect_before: &[u8], redirect_now: Option<&[u8]>,
+    may_leave_out: bool,
+) -> bool
+    ensures checked {
+        result ≡ true
+            → ((challenge text : RefValue (List ℕ)) × (stored ≡ Some challenge) × (verifier ≡ Some text)
+                × (challenge.now ≡ codeflow_spec.challenge_of text.now))
+    }
+    ensures same { (uri : _) → result ≡ true → redirect_now ≡ Some uri → redirect_before.now ≡ uri.now }
+    ensures left_out { result ≡ true → redirect_now ≡ None → may_leave_out ≡ true }
+{
+    // The same bytes, also in the port. `redirect_allowed` would let another port through.
+    let same = match redirect_now {
+        Some(uri) => redirect_before == uri,
+        None => may_leave_out,
+    };
+    match check_verifier(PkcePolicy::Required, stored, verifier) {
+        Ok(Pkce::Verified) => same,
+        Ok(Pkce::NotUsed) => false,
+        Err(_) => false,
+    }
+}""",
+        ("ipaddr", "jws", "sha256", "tagcmp", "weburl"),
+        ghosts=("from RattleOwnership.References use RefValue", "use Rattle.stack_codeflow.specs as codeflow_spec",
+                "use Rattle.stack_codeflow.types as codeflow_types"),
+        rules=("from Rattle.core.specs.Lemmas.Auto use with_elements",),
+    ),
     "cose": Library(
         "Check and make signed CBOR messages in the form COSE_Sign1",
         "use stack_cose::{Context as CoseContext, Form as CoseForm, verify_ed25519 as verify_cose};",
@@ -720,11 +815,16 @@ pub fn sign_note(seed: &[u8; 32], note: &[u8]) -> [u8; 64]
 ///
 /// Only the attestation format `none` is accepted. It proves nothing about the device, and no signature is
 /// checked. The first login shows that the user has the private key.
+///
+/// Ed25519 keys of small order are refused, because anyone can sign for them. Core accepted them up to version 0.24.0. If
+/// you have stored Ed25519 keys from then, ask `has_small_order` of `stack_ed25519` about each one, and remove those for which
+/// it is true.
 #[total]
 pub fn passkey_registration<'a>(
     rp_id: &[u8], origin: &[u8], challenge: &[u8], client_data: &[u8], attestation_object: &'a [u8],
 ) -> Option<Registration<'a>>
     ensures verified { (found : enroll_types.Registration) → result ≡ Some found → found.user_verified ≡ true }
+    ensures strong { (found : enroll_types.Registration) → result ≡ Some found → enroll_spec.Strong found.key }
     ensures accepted {
         (found : enroll_types.Registration) → result ≡ Some found
             → (policy : passkey_types.Policy) × (algorithms : enroll_types.Algorithms)
@@ -738,7 +838,7 @@ pub fn passkey_registration<'a>(
         Err(_) => None,
     }
 }""",
-        ("json", "jws", "jwt", "p256", "passkey", "sha256"),
+        ("ed25519", "json", "jws", "jwt", "p256", "passkey", "sha256"),
         ghosts=("use Rattle.stack_enroll.specs as enroll_spec", "use Rattle.stack_enroll.types as enroll_types",
                 "use Rattle.stack_passkey.types as passkey_types"),
     ),
@@ -1220,6 +1320,77 @@ pub fn direction(x: f32, y: f32) -> (f32, f32)
     normalize2_f32((x, y))
 }""",
         ("math",),
+    ),
+    "localgate": Library(
+        "Decide whether a request from a browser may reach a local server",
+        "use stack_localgate::{Policy as GatePolicy, Refusal as GateRefusal, Request as GateRequest};\n"
+        "use stack_localgate::{Scheme as GateScheme, admit};",
+        """/// The HTTP status for a request to a server on this computer, such as an MCP server. 200 means to go on. Any other
+/// status is the answer, and then the program must do nothing else for this request.
+///
+/// It is for a server that clients reach by http at `localhost`, `127.0.0.1` or `[::1]` on this port. It stops web pages
+/// of other sites, also with DNS rebinding. This is what your program has to do:
+///
+/// - Listen on 127.0.0.1 or ::1, and never on 0.0.0.0.
+/// - Ask for a token too. A program that is not a browser can write any header.
+/// - Call this for every request on every path, before anything else: also for OPTIONS, and before you accept a WebSocket.
+/// - Give all values of each header, one item for each line: `hosts` from Host, `origins` from Origin and `sites` from
+///   Sec-Fetch-Site. If a header is not there, its list is empty.
+/// - If there is a proxy in front, it has to pass Host on unchanged. Then `port` is the one outside.
+#[total]
+pub fn local_status(port: u16, hosts: &[&[u8]], origins: &[&[u8]], sites: &[&[u8]]) -> u16
+    ensures exact {
+        let policy = gate_local.local_policy port in
+        let request : gate_types.Request = record { hosts = hosts; origins = origins; sites = sites } in
+            (result ≡ 200 ↔ gate_spec.Admitted policy request)
+                × (result ≡ 400 ↔ gate_spec.Reason gate_types.NoHost policy request
+                    ⊎ gate_spec.Reason gate_types.ManyHosts policy request)
+                × (result ≡ 500 ↔ gate_spec.Reason gate_types.BadPolicy policy request)
+                × ((result ≡ 200) ⊎ (result ≡ 400) ⊎ (result ≡ 403) ⊎ (result ≡ 500))
+    }
+{
+    local_status_with(port, &[], hosts, origins, sites)
+}
+
+/// The same, if pages of other sites may call the server too. `pages` are their origins, as a browser writes them, such as
+/// `https://app.example` or `http://localhost:5173`. Write this list yourself, and never take it from a request.
+///
+/// The status is 500 for every request if `port` is 0 or an entry has another form, such as a slash at the end or a `*`. So
+/// try one request when the server starts. To let such a page read an answer, send `Access-Control-Allow-Origin` with its
+/// origin, and only after 200.
+#[total]
+pub fn local_status_with(
+    port: u16, pages: &[&[u8]], hosts: &[&[u8]], origins: &[&[u8]], sites: &[&[u8]],
+) -> u16
+    ensures exact {
+        let policy : gate_types.Policy = record {
+            scheme = gate_types.Http; port = port; names = record { now = gate_spec.local_names }; origins = pages;
+            origin_required = false
+        } in
+        let request : gate_types.Request = record { hosts = hosts; origins = origins; sites = sites } in
+            (result ≡ 200 ↔ gate_spec.Admitted policy request)
+                × (result ≡ 400 ↔ gate_spec.Reason gate_types.NoHost policy request
+                    ⊎ gate_spec.Reason gate_types.ManyHosts policy request)
+                × (result ≡ 500 ↔ gate_spec.Reason gate_types.BadPolicy policy request)
+                × ((result ≡ 200) ⊎ (result ≡ 400) ⊎ (result ≡ 403) ⊎ (result ≡ 500))
+    }
+{
+    let policy = GatePolicy {
+        scheme: GateScheme::Http, port, names: &[b"localhost", b"127.0.0.1", b"[::1]"], origins: pages,
+        origin_required: false,
+    };
+    match admit(&policy, &GateRequest { hosts, origins, sites }) {
+        Ok(()) => 200,
+        Err(GateRefusal::NoHost) => 400,
+        Err(GateRefusal::ManyHosts) => 400,
+        // Your own mistake: the port or an entry of `pages`.
+        Err(GateRefusal::BadPolicy) => 500,
+        Err(_) => 403,
+    }
+}""",
+        ghosts=("use Rattle.stack_localgate.specs as gate_spec",
+                "use Rattle.stack_localgate.specs.Lemmas.Local as gate_local",
+                "use Rattle.stack_localgate.types as gate_types"),
     ),
     "math": Library(
         "Compute reciprocal square roots with explicit floating-point rules",

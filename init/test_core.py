@@ -26,9 +26,10 @@ EXPECTED_USES = {
     "bits": [], "blake2b": [], "blake2s": [],
     "botauth": ["ed25519", "httpsig", "json", "jwk", "jws", "jwt", "sha256"], "bytes": [], "calendar": [], "cbor": [], "chacha20": [],
     "checkpoint": ["base64", "ed25519", "hex", "merkle", "sha256"], "checksum": [],
+    "codeflow": ["ipaddr", "jws", "sha256", "tagcmp", "weburl"],
     "cose": ["cbor", "ed25519", "p256", "p256ct", "p256sign", "sha256"], "crc": [],
     "cwt": ["cbor", "cose", "ed25519", "p256sign"], "digest": ["base64", "sha256", "sha512"],
-    "ed25519": ["sha512"], "enroll": ["json", "jws", "jwt", "p256", "passkey", "sha256"],
+    "ed25519": ["sha512"], "enroll": ["ed25519", "json", "jws", "jwt", "p256", "passkey", "sha256"],
     "frames": ["binary"], "hex": [], "hkdf": ["hmac", "sha256"],
     "hkdf512": ["hmac512", "sha512"], "hmac": ["sha256", "tagcmp"], "hmac512": ["sha512", "tagcmp"],
     "hpke": ["aead", "chacha20", "hkdf", "hmac", "poly1305", "sha256", "x25519"],
@@ -36,7 +37,7 @@ EXPECTED_USES = {
                  "sha256", "shamir"],
     "httpsig": ["base64", "ed25519"], "inverse": ["numbers"], "ipaddr": ["hex"], "json": [], "jwk": ["json", "jws", "jwt", "p256", "sha256"],
     "jws": ["ed25519", "hmac", "p256", "p256ct", "p256sign", "sha256"], "jwt": ["hmac", "json", "jws"],
-    "linear": ["math"], "math": [], "matrix": ["linear"],
+    "linear": ["math"], "localgate": [], "math": [], "matrix": ["linear"],
     "merkle": ["sha256", "tagcmp"], "minisig": ["base64", "blake2b", "ed25519", "scrypt", "tagcmp"],
     "mldsa": ["sha3"],
     "mlkem": ["sha3", "tagcmp"], "numbers": [], "otp": ["hmac", "sha256"],
@@ -190,6 +191,17 @@ class PackageTests(unittest.TestCase):
         self.invoke(init.main, "later")
         self.invoke(add.main, "--project", "later", "weburl")
         self.assertEqual(add.inspect(Path("later"))[1], ("weburl",))
+
+    def test_codeflow_and_localgate_bring_nothing(self):
+        # The starters name only their own library, so what codeflow builds on stays out of the direct targets.
+        for key in ("codeflow", "localgate"):
+            self.invoke(init.main, f"site_{key}", "--with", key)
+            self.assertEqual(add.inspect(Path(f"site_{key}"))[1], (key,))
+        gate = Path("site_localgate/src/lib.rt").read_text(encoding="utf-8")
+        self.assertEqual(gate.count("pub fn local_status"), 2)
+        self.assertEqual(Path("site_localgate/proofs/Lib.antt").read_text(encoding="utf-8"), init._PROOFS)
+        self.assertIn("pub ruleset default_tactic = (auto, with_elements)\n",
+                      Path("site_codeflow/proofs/Lib.antt").read_text(encoding="utf-8"))
 
     def test_p256_starters_bring_what_they_call(self):
         for key, direct in (("p256ct", ("p256ct",)), ("p256sign", ("p256", "p256sign")),
