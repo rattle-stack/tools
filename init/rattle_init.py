@@ -529,7 +529,7 @@ pub fn signed_order<'a>(customer_key: &[u8; 32], message: &'a [u8]) -> Option<&'
     };
     Some(it.payload)
 }""",
-        ("cbor", "ed25519", "p256", "p256sign"),
+        ("cbor", "ed25519", "p256", "p256ct", "p256sign", "sha256"),
         ghosts=("from std.Option use none", "from text.TextBytes use bytes", "use Rattle.stack_cose.specs as cose_spec",
                 "use Rattle.stack_cose.types as cose_types"),
     ),
@@ -967,7 +967,7 @@ pub fn token_payload(key: &[u8], token: &[u8], payload: &mut [u8]) -> Option<usi
 {
     verify_token(key, &HS256_JWT, token, payload)
 }""",
-        ("ed25519", "hmac", "p256", "p256sign", "sha256"),
+        ("ed25519", "hmac", "p256", "p256ct", "p256sign", "sha256"),
         ghosts=("from native.List use take", "from text.TextBytes use bytes",
                 "use Rattle.stack_jws.specs as jws_spec"),
     ),
