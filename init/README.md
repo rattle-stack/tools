@@ -206,6 +206,7 @@ In the same way `p256sign` brings `p256`, `webpush` brings `p256sign` and `p256`
 | [crc](https://github.com/rattle-stack/core/tree/v0.25.0/crc) | Compute CRC-32 and CRC-16/CCITT-FALSE, whole or in pieces | — |
 | [cwt](https://github.com/rattle-stack/core/tree/v0.25.0/cwt) | Check and make CBOR Web Tokens with Ed25519 or ES256 | cbor, cose, ed25519, hmac, numbers, p256, p256ct, p256sign, sha256, sha512, tagcmp |
 | [digest](https://github.com/rattle-stack/core/tree/v0.25.0/digest) | Check and write the HTTP fields Content-Digest and Repr-Digest | base64, sha256, sha512 |
+| [dpop](https://github.com/rattle-stack/core/tree/v0.25.0/dpop) | Check DPoP proofs, so that a stolen access token is not enough | ed25519, hex, hmac, ipaddr, json, jwk, jws, jwt, numbers, p256, p256ct, p256sign, sha256, sha512, tagcmp, weburl |
 | [ed25519](https://github.com/rattle-stack/core/tree/v0.25.0/ed25519) | Sign messages and check signatures with Ed25519 | sha512 |
 | [enroll](https://github.com/rattle-stack/core/tree/v0.25.0/enroll) | Check the registration of a passkey on the server | ed25519, hmac, json, jws, jwt, numbers, p256, p256ct, p256sign, passkey, sha256, sha512, tagcmp |
 | [frames](https://github.com/rattle-stack/core/tree/v0.25.0/frames) | Read length-prefixed messages and report split or oversized frames | binary, bytes |
@@ -227,6 +228,7 @@ In the same way `p256sign` brings `p256`, `webpush` brings `p256sign` and `p256`
 | [localgate](https://github.com/rattle-stack/core/tree/v0.25.0/localgate) | Decide whether a request from a browser may reach a local server | — |
 | [math](https://github.com/rattle-stack/core/tree/v0.25.0/math) | Compute reciprocal square roots with explicit floating-point rules | — |
 | [matrix](https://github.com/rattle-stack/core/tree/v0.25.0/matrix) | Apply and compose 2 by 2 transforms, transpose matrices and find determinants | linear, math |
+| [mcpmeta](https://github.com/rattle-stack/core/tree/v0.25.0/mcpmeta) | Find the right authorization server of an MCP server or another OAuth resource | hex, ipaddr, json, weburl |
 | [merkle](https://github.com/rattle-stack/core/tree/v0.25.0/merkle) | Check that an entry is in a public log, and that the log only grew | sha256, tagcmp |
 | [minisig](https://github.com/rattle-stack/core/tree/v0.25.0/minisig) | Check minisign signatures and sign files | base64, blake2b, ed25519, hmac, scrypt, sha256, sha512, tagcmp |
 | [mldsa](https://github.com/rattle-stack/core/tree/v0.25.0/mldsa) | Check post-quantum signatures with ML-DSA | sha3 |

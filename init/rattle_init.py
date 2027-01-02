@@ -792,6 +792,108 @@ pub fn upload_name(content_digest: &[u8], body: &[u8]) -> Option<[u8; 32]>
         ("base64", "sha256", "sha512"),
         ghosts=("use Rattle.stack_digest.specs as digest_spec",),
     ),
+    "dpop": Library(
+        "Check DPoP proofs, so that a stolen access token is not enough",
+        "use stack_dpop::{Allowed as ProofAlgorithms, Binding as TokenBinding, Bound as BoundToken, Expected as ExpectedProof};\n"
+        "use stack_dpop::{Nonces as ProofNonces, Proof as DpopProof, Purpose as ProofPurpose, Refusal as ProofRefusal};\n"
+        "use stack_dpop::{Replay as ProofReplay, binding as token_binding, check as check_proof};",
+        r"""/// Why a request is answered with the status 401. `dpop_challenge` gives the header for it.
+#[derive(Copy, Clone, PartialEq)]
+#[total]
+pub enum Denied {
+    /// The access token is tied to no key, or its `cnf` cannot be read.
+    NotBound,
+    /// The proof is refused. Count the reasons in your logs, without proofs and tokens.
+    BadProof(ProofRefusal),
+    /// The proof was used before.
+    Replayed,
+}
+
+/// Check a request to your API that has `Authorization: DPoP`. The library is not audited, no independent review.
+///
+/// - `origin` comes from your configuration, such as `https://api.example`, without a slash at the end. Never take it from
+///   Host or X-Forwarded-Host: then a proof for another server would pass here.
+/// - `target` is the path as the client sent it, with its escapes. A query may follow. Refuse a target with a `#`.
+/// - `token` is the text behind `DPoP`. Check the token itself first: signature, dates, issuer and audience. `claims` is its
+///   JSON. If you ask by introspection, look first whether `active` is true.
+/// - `proofs` has the values of all `DPoP` headers, one item for each. `now` is the time in seconds since 1970.
+///
+/// Refuse a request with two Authorization headers, and a token that comes as Bearer. A proof says nothing about the body.
+/// After Ok, do nothing for the request yet. Put `replay()` of the proof in the store, and go on with `dpop_first_use`.
+#[total]
+pub fn dpop_request(
+    origin: &[u8], method: &[u8], target: &[u8], token: &[u8], claims: &[u8], proofs: &[&[u8]], now: u64,
+) -> Result<DpopProof, Denied>
+    ensures exact {
+        (tied : dpop_types.Binding) → dpop_spec.IsBinding tied claims.now →
+            ((jkt : List ℕ) → tied ≡ dpop_types.ToKey jkt →
+                let wanted : dpop_types.Expected = record {
+                    method = method; origin = origin; target = target; time = now; past = 300; future = 60;
+                    allowed = dpop_types.Either; nonce = dpop_types.NotAsked;
+                    purpose = dpop_types.AccessToken (record { token = token; jkt = record { now = jkt } })
+                } in
+                    ((proof : dpop_types.Proof) → result ≡ Ok proof ↔ dpop_spec.Accepted wanted proofs.now proof)
+                        × ((why : dpop_types.Refusal) → result ≡ Err (types.BadProof why) → dpop_spec.Because why wanted proofs.now)
+                        × (result ≢ Err types.NotBound) × (result ≢ Err types.Replayed))
+            × ((tied ≡ dpop_types.NotBound) ⊎ (tied ≡ dpop_types.Otherwise) → result ≡ Err types.NotBound)
+    }
+{
+    let jkt = match token_binding(claims) {
+        TokenBinding::ToKey(jkt) => jkt,
+        TokenBinding::NotBound => return Err(Denied::NotBound),
+        TokenBinding::Otherwise => return Err(Denied::NotBound),
+    };
+    let purpose = ProofPurpose::AccessToken(BoundToken { token, jkt: &jkt });
+    let expected = ExpectedProof {
+        method, origin, target, time: now, past: 300, future: 60, allowed: ProofAlgorithms::Either,
+        nonce: ProofNonces::NotAsked, purpose,
+    };
+    match check_proof(proofs, expected) {
+        Ok(proof) => Ok(proof),
+        Err(why) => Err(Denied::BadProof(why)),
+    }
+}
+
+/// The last step. Serve the request only after Ok, which has the thumbprint of the client's key.
+///
+/// The store is yours. All your servers share it. Look and insert in one atomic step: `new` is true only if `replay()` was not
+/// there and now it is. If the store does not answer, or is full, refuse the request. Keep an entry through the whole second
+/// `until()`, in which the proof still passes: a lifetime of `until() - now` seconds is too short. Take one more, and as many
+/// as your clocks can differ.
+#[total]
+pub fn dpop_first_use(proof: DpopProof, new: bool) -> Result<[u8; 43], Denied>
+    ensures first { new ≡ true → result ≡ Ok proof.jkt }
+    ensures again { new ≡ false → result ≡ Err types.Replayed }
+{
+    match proof.finish(if new { ProofReplay::First } else { ProofReplay::Seen }) {
+        Some(jkt) => Ok(jkt),
+        None => Err(Denied::Replayed),
+    }
+}
+
+/// The value of `WWW-Authenticate` for the answer 401.
+#[total]
+pub fn dpop_challenge(why: Denied) -> &'static [u8]
+    ensures token {
+        (why ≡ types.NotBound) ⊎ (why ≡ types.BadProof dpop_types.OtherKey)
+            → result.now ≡ bytes "DPoP error=\"invalid_token\", algs=\"ES256 EdDSA\""
+    }
+    ensures proof {
+        why ≢ types.NotBound → why ≢ types.BadProof dpop_types.OtherKey
+            → result.now ≡ bytes "DPoP error=\"invalid_dpop_proof\", algs=\"ES256 EdDSA\""
+    }
+{
+    match why {
+        Denied::NotBound => b"DPoP error=\"invalid_token\", algs=\"ES256 EdDSA\"",
+        Denied::BadProof(ProofRefusal::OtherKey) => b"DPoP error=\"invalid_token\", algs=\"ES256 EdDSA\"",
+        _ => b"DPoP error=\"invalid_dpop_proof\", algs=\"ES256 EdDSA\"",
+    }
+}""",
+        ("ed25519", "ipaddr", "json", "jwk", "jws", "jwt", "sha256", "weburl"),
+        ghosts=("from text.TextBytes use bytes", "use Rattle.stack_dpop.specs as dpop_spec",
+                "use Rattle.stack_dpop.types as dpop_types"),
+        rules=("from Rattle.core.specs.Lemmas.Auto use with_elements",),
+    ),
     "ed25519": Library(
         "Sign messages and check signatures with Ed25519",
         "use stack_ed25519::sign;",
@@ -1414,6 +1516,138 @@ pub fn from_axes(horizontal: (f32, f32), vertical: (f32, f32)) -> (f32, f32, f32
     transpose2_f32((horizontal.0, horizontal.1, vertical.0, vertical.1))
 }""",
         ("linear",),
+    ),
+    "mcpmeta": Library(
+        "Find the right authorization server of an MCP server or another OAuth resource",
+        "use stack_mcpmeta::{Endpoint as ServerEndpoint, Iss as Sender, ResourceRefusal, ServerRefusal};\n"
+        "use stack_mcpmeta::{check_iss, check_server, read_endpoint, read_resource};",
+        """/// Read the first authorization server in the metadata of a protected resource, such as an MCP server. It is written at the
+/// start of `issuer`, and this gives its length. The library is not audited, no independent review.
+///
+/// `asked` is the URL that your request went to, or its origin if you fetched the document that belongs to the origin.
+/// `resource` in the document has to be the same text. After an error use nothing in `issuer`, and stop.
+///
+/// This fetches nothing. When you do, follow no redirect, keep away from addresses inside your own network, and take only
+/// the status 200 with `application/json`. `read_challenge` and `resource_metadata_url` of the library give the URL of this
+/// document, and `discovery` and `server_metadata_url` the ones to try for the next.
+#[total]
+pub fn named_server(document: &[u8], asked: &[u8], issuer: &mut [u8]) -> Result<usize, ResourceRefusal>
+    ensures exact { mcpmeta_spec.AtResource document.now asked.now 0 issuer.old issuer.new result }
+    ensures fits { (size : ℕ) → result ≡ Ok size → size ≤ length issuer.new }
+    ensures kept {
+        (why : mcpmeta_types.ResourceRefusal) → result ≡ Err why → mcpmeta_spec.keeps why ≡ true → issuer.new ≡ issuer.old
+    }
+{
+    read_resource(document, asked, 0, issuer)
+}
+
+/// What the metadata of an authorization server gives.
+#[derive(Copy, Clone, PartialEq, Eq)]
+#[total]
+pub struct SignIn {
+    /// The server promises to send `iss` with each response.
+    pub promised: bool,
+    /// The length of the URL in `page`.
+    pub page: usize,
+    /// The length of the URL in `token`.
+    pub token: usize,
+}
+
+/// Why there is no sign-in. Show the person which part is wrong, and no text from the document.
+#[derive(Copy, Clone, PartialEq)]
+#[total]
+pub enum NoSignIn {
+    /// The document is not for this issuer, or the server does not support PKCE.
+    BadServer(ServerRefusal),
+    /// The URL of the page is missing or wrong.
+    BadPage(ServerRefusal),
+    /// The token URL is missing or wrong.
+    BadToken(ServerRefusal),
+}
+
+/// Check the metadata of the authorization server, and read two URLs: `page`, where the person signs in, and `token`, where
+/// the code goes. `issuer` is what `named_server` gave, and never what this document says itself. After an error use nothing
+/// in `page` and `token`, and stop: do not guess the URLs, and do not try the next place.
+///
+/// Before you open the browser:
+///
+/// - Show the person the host of the issuer and the host of `page`. The MCP server has picked them.
+/// - Make a fresh random `state` and a PKCE verifier, and send `resource` with the URL that your requests go to.
+/// - Store with `state`: the issuer, `promised`, the verifier, the token URL, the client ID, the redirect URI and the resource.
+/// - Start the browser with the URL as one argument, and never through a shell.
+#[total]
+pub fn sign_in_at(document: &[u8], issuer: &[u8], page: &mut [u8], token: &mut [u8]) -> Result<SignIn, NoSignIn>
+    ensures right {
+        (it : types.SignIn) → result ≡ Ok it
+            → mcpmeta_spec.AtServer document.now issuer.now (Ok it.promised)
+                × mcpmeta_spec.AtEndpoint document.now issuer.now mcpmeta_types.Authorization page.old page.new (Ok it.page)
+                × mcpmeta_spec.AtEndpoint document.now issuer.now mcpmeta_types.TokenEndpoint token.old token.new (Ok it.token)
+    }
+    ensures fits { (it : types.SignIn) → result ≡ Ok it → (it.page ≤ length page.new) × (it.token ≤ length token.new) }
+    ensures bad_server {
+        (why : mcpmeta_types.ServerRefusal) → result ≡ Err (types.BadServer why)
+            → mcpmeta_spec.AtServer document.now issuer.now (Err why) × (page.new ≡ page.old) × (token.new ≡ token.old)
+    }
+    ensures bad_page {
+        (why : mcpmeta_types.ServerRefusal) → result ≡ Err (types.BadPage why)
+            → ((promised : Bool) × mcpmeta_spec.AtServer document.now issuer.now (Ok promised))
+                × mcpmeta_spec.AtEndpoint document.now issuer.now mcpmeta_types.Authorization page.old page.new (Err why)
+                × (mcpmeta_spec.server_keeps why ≡ true → page.new ≡ page.old) × (token.new ≡ token.old)
+    }
+    ensures bad_token {
+        (why : mcpmeta_types.ServerRefusal) → result ≡ Err (types.BadToken why)
+            → ((promised : Bool) × mcpmeta_spec.AtServer document.now issuer.now (Ok promised))
+                × ((size : ℕ) × mcpmeta_spec.AtEndpoint document.now issuer.now mcpmeta_types.Authorization page.old page.new (Ok size))
+                × mcpmeta_spec.AtEndpoint document.now issuer.now mcpmeta_types.TokenEndpoint token.old token.new (Err why)
+                × (mcpmeta_spec.server_keeps why ≡ true → token.new ≡ token.old)
+    }
+{
+    let promised = match check_server(document, issuer) {
+        Ok(promised) => promised,
+        Err(why) => return Err(NoSignIn::BadServer(why)),
+    };
+    let page = match read_endpoint(document, issuer, ServerEndpoint::Authorization, page) {
+        Ok(size) => size,
+        Err(why) => return Err(NoSignIn::BadPage(why)),
+    };
+    match read_endpoint(document, issuer, ServerEndpoint::TokenEndpoint, token) {
+        Ok(token) => Ok(SignIn { promised, page, token }),
+        Err(why) => Err(NoSignIn::BadToken(why)),
+    }
+}
+
+/// Whether an authorization response comes from the server that the person was sent to. If not, use nothing of it, and do not
+/// show its error text. Call this for a response that reports an error too.
+///
+/// Look up what you stored by the `state` of the response, and take it out, so that it works once. Refuse a response whose
+/// `state` you do not know. `issuer` and `promised` come from there. `iss` has every `iss` of the response, decoded once.
+///
+/// `own_redirect` is for a server that sends no `iss` and has not promised one. It is true only if this redirect URI belongs
+/// to this issuer alone and nobody else can register a client with it. If you are not sure, give false. Then such a server is
+/// refused.
+///
+/// After true, send the code to the token URL that you stored, and follow no redirect. Keep what you get under the right key:
+///
+/// - Access tokens by issuer and resource together. Send each only to its own resource. Any MCP server can name an honest
+///   issuer, and by issuer alone it would get the token for somebody else.
+/// - The client ID, the client secret and refresh tokens by issuer.
+#[total]
+pub fn response_accepted(issuer: &[u8], promised: bool, own_redirect: bool, iss: &[&[u8]]) -> bool
+    ensures exact {
+        result ≡ true
+            ↔ mcpmeta_spec.AtIss issuer.now promised iss.now (Ok mcpmeta_types.Same)
+                ⊎ ((own_redirect ≡ true) × mcpmeta_spec.AtIss issuer.now promised iss.now (Ok mcpmeta_types.NotSent))
+    }
+{
+    match check_iss(issuer, promised, iss) {
+        Ok(Sender::Same) => true,
+        Ok(Sender::NotSent) => own_redirect,
+        Err(_) => false,
+    }
+}""",
+        ("hex", "json", "weburl"),
+        ghosts=("use Rattle.stack_mcpmeta.specs as mcpmeta_spec", "use Rattle.stack_mcpmeta.types as mcpmeta_types"),
+        rules=("from Rattle.core.specs.Lemmas.Auto use with_elements",),
     ),
     "merkle": Library(
         "Check that an entry is in a public log, and that the log only grew",

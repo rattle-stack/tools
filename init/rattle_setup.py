@@ -266,6 +266,58 @@ EXAMPLES = {
         b"sha-256=:LPJNul+wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ=:, sha-512=:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==:", b"hello",
     ).is_some();
     if !upload_named || upload_changed || upload_mixed"""),
+    "dpop": (("dpop_request", "dpop_first_use", "dpop_challenge"), r"""// The request, the token and the key are those of RFC 9449, figures 11 and 13. The proof is from second 1562262618.
+    let dpop_line: &[u8] = b"eyJ0eXAiOiJkcG9wK2p3dCIsImFsZyI6IkVTMjU2IiwiandrIjp7Imt0eSI6IkVDIiwieCI6Imw4dEZyaHgtMzR0VjNoUklDUkRZOXpDa0RscEJoRjQyVVFVZldWQVdCRnMiLCJ5IjoiOVZFNGpmX09rX282NHpiVFRsY3VOSmFqSG10NnY5VERWclUwQ2R2R1JEQSIsImNydiI6IlAtMjU2In19.eyJqdGkiOiJlMWozVl9iS2ljOC1MQUVCIiwiaHRtIjoiR0VUIiwiaHR1IjoiaHR0cHM6Ly9yZXNvdXJjZS5leGFtcGxlLm9yZy9wcm90ZWN0ZWRyZXNvdXJjZSIsImlhdCI6MTU2MjI2MjYxOCwiYXRoIjoiZlVIeU8ycjJaM0RaNTNFc05yV0JiMHhXWG9hTnk1OUlpS0NBcWtzbVFFbyJ9.2oW9RP35yRqzhrtNP86L-Ey71EOptxRimPPToA1plemAgR6pxHF8y6-yqyVnmcw6Fy1dqd-jfxSYoMxhAJpLjA";
+    let (dpop_server, dpop_path): (&[u8], &[u8]) = (b"https://resource.example.org", b"/protectedresource");
+    let dpop_token: &[u8] = b"Kz~8mXK1EalYznwH-LC-1fBAo.4Ljp~zsPE_NeO.gxU";
+    let dpop_claims: &[u8] = b"{\"cnf\":{\"jkt\":\"0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I\"}}";
+    let right: &[u8] = b"";
+    let invalid_proof: &[u8] = b"DPoP error=\"invalid_dpop_proof\", algs=\"ES256 EdDSA\"";
+    let invalid_token: &[u8] = b"DPoP error=\"invalid_token\", algs=\"ES256 EdDSA\"";
+    let dpop_cases: [(&[u8], &[u8], &[u8], &[u8], &[u8], &[&[u8]], u64, bool, &[u8]); 20] = [
+        (dpop_server, b"GET", dpop_path, dpop_token, dpop_claims, &[dpop_line], 1562262618, true, right),
+        (dpop_server, b"GET", b"/protectedresource?page=2", dpop_token, dpop_claims, &[dpop_line], 1562262618, true, right),
+        // The same proof again. In its last second it still passes, so the store must still have it then.
+        (dpop_server, b"GET", dpop_path, dpop_token, dpop_claims, &[dpop_line], 1562262618, false, invalid_proof),
+        (dpop_server, b"GET", dpop_path, dpop_token, dpop_claims, &[dpop_line], 1562262918, true, right),
+        (dpop_server, b"GET", dpop_path, dpop_token, dpop_claims, &[dpop_line], 1562262918, false, invalid_proof),
+        (dpop_server, b"GET", dpop_path, dpop_token, dpop_claims, &[dpop_line], 1562262919, true, invalid_proof),
+        // The clock of the client is 60 seconds ahead, and 61.
+        (dpop_server, b"GET", dpop_path, dpop_token, dpop_claims, &[dpop_line], 1562262558, true, right),
+        (dpop_server, b"GET", dpop_path, dpop_token, dpop_claims, &[dpop_line], 1562262557, true, invalid_proof),
+        // No proof, two proofs, and another token.
+        (dpop_server, b"GET", dpop_path, dpop_token, dpop_claims, &[], 1562262618, true, invalid_proof),
+        (dpop_server, b"GET", dpop_path, dpop_token, dpop_claims, &[dpop_line, dpop_line], 1562262618, true, invalid_proof),
+        (dpop_server, b"GET", dpop_path, b"stolen", dpop_claims, &[dpop_line], 1562262618, true, invalid_proof),
+        // Another server, another method, and other paths.
+        (b"https://other.example", b"GET", dpop_path, dpop_token, dpop_claims, &[dpop_line], 1562262618, true, invalid_proof),
+        (dpop_server, b"POST", dpop_path, dpop_token, dpop_claims, &[dpop_line], 1562262618, true, invalid_proof),
+        (dpop_server, b"GET", b"//protectedresource", dpop_token, dpop_claims, &[dpop_line], 1562262618, true, invalid_proof),
+        (dpop_server, b"GET", b"/protectedresource/", dpop_token, dpop_claims, &[dpop_line], 1562262618, true, invalid_proof),
+        (dpop_server, b"GET", b"/%2Fprotectedresource", dpop_token, dpop_claims, &[dpop_line], 1562262618, true, invalid_proof),
+        // An introspection answer for a dead token, a bearer token, a `cnf` without a key, and a token for another key.
+        (dpop_server, b"GET", dpop_path, dpop_token, b"{\"active\":false}", &[dpop_line], 1562262618, true, invalid_token),
+        (dpop_server, b"GET", dpop_path, dpop_token, b"{\"sub\":\"a\"}", &[dpop_line], 1562262618, true, invalid_token),
+        (dpop_server, b"GET", dpop_path, dpop_token, b"{\"cnf\":{}}", &[dpop_line], 1562262618, true, invalid_token),
+        (dpop_server, b"GET", dpop_path, dpop_token, b"{\"cnf\":{\"jkt\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}}", &[dpop_line],
+            1562262618, true, invalid_token),
+    ];
+    let mut dpop_good = true;
+    for (server, method, target, token, claims, lines, now, new, expected) in dpop_cases {
+        let answer = match dpop_request(server, method, target, token, claims, lines, now) {
+            Ok(proof) => {
+                // An entry in the store has to stay through this second.
+                dpop_good = dpop_good && proof.until() == 1562262918;
+                match dpop_first_use(proof, new) {
+                    Ok(jkt) => if &jkt == b"0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I" { right } else { b"another key" },
+                    Err(why) => dpop_challenge(why),
+                }
+            }
+            Err(why) => dpop_challenge(why),
+        };
+        dpop_good = dpop_good && answer == expected;
+    }
+    if !dpop_good"""),
     "ed25519": ("sign_note", """let signed = sign_note(&[0u8; 32], &[b'a', b'b', b'c']);
     if signed[0] != 0x88 || signed[63] != 0x08"""),
     "enroll": ("passkey_registration", """// Made with the public test key of the passkey example. Do not use the key for anything else.
@@ -520,6 +572,43 @@ EXAMPLES = {
     "math": ("inverse_length", "if inverse_length(4.0f32).to_bits() != 0x3f000000"),
     "matrix": ("from_axes", """let (xx, xy, yx, yy) = from_axes((2.0f32, 3.0f32), (5.0f32, 7.0f32));
     if xx != 2.0f32 || xy != 5.0f32 || yx != 3.0f32 || yy != 7.0f32"""),
+    "mcpmeta": (("named_server", "sign_in_at", "response_accepted"), r"""let mcp_document: &[u8] = b"{\"resource\":\"https://mcp.example/mcp\",\"authorization_servers\":[\"https://login.example\"]}";
+    let mut mcp_issuer = [0u8; 64];
+    let mcp_named = match named_server(mcp_document, b"https://mcp.example/mcp", &mut mcp_issuer) {
+        Ok(size) => mcp_issuer[..size] == *b"https://login.example",
+        Err(_) => false,
+    };
+    // The document of another server, and the same address with a slash at the end.
+    let mut mcp_unused = [0u8; 64];
+    let mcp_misled = named_server(mcp_document, b"https://evil.example/mcp", &mut mcp_unused).is_ok()
+        || named_server(mcp_document, b"https://mcp.example/mcp/", &mut mcp_unused).is_ok();
+    let login_document: &[u8] = b"{\"issuer\":\"https://login.example\",\"code_challenge_methods_supported\":[\"S256\"],\"authorization_response_iss_parameter_supported\":true,\"authorization_endpoint\":\"https://login.example/authorize\",\"token_endpoint\":\"https://login.example/token\"}";
+    let (mut login_page, mut login_tokens) = ([0u8; 64], [0u8; 64]);
+    let login_found = match sign_in_at(login_document, b"https://login.example", &mut login_page, &mut login_tokens) {
+        Ok(it) => it.promised && login_page[..it.page] == *b"https://login.example/authorize"
+            && login_tokens[..it.token] == *b"https://login.example/token",
+        Err(_) => false,
+    };
+    // The document is for another issuer, there is no PKCE with S256, and the page has no https.
+    let login_wrong: [&[u8]; 3] = [
+        b"{\"issuer\":\"https://evil.example\",\"code_challenge_methods_supported\":[\"S256\"],\"authorization_response_iss_parameter_supported\":true,\"authorization_endpoint\":\"https://login.example/authorize\",\"token_endpoint\":\"https://login.example/token\"}",
+        b"{\"issuer\":\"https://login.example\",\"code_challenge_methods_supported\":[\"plain\"],\"authorization_response_iss_parameter_supported\":true,\"authorization_endpoint\":\"https://login.example/authorize\",\"token_endpoint\":\"https://login.example/token\"}",
+        b"{\"issuer\":\"https://login.example\",\"code_challenge_methods_supported\":[\"S256\"],\"authorization_response_iss_parameter_supported\":true,\"authorization_endpoint\":\"http://login.example/authorize\",\"token_endpoint\":\"https://login.example/token\"}",
+    ];
+    let mut login_misled = false;
+    for document in login_wrong {
+        login_misled = login_misled
+            || sign_in_at(document, b"https://login.example", &mut login_page, &mut login_tokens).is_ok();
+    }
+    let response_right = response_accepted(b"https://login.example", true, false, &[b"https://login.example"])
+        && response_accepted(b"https://login.example", false, false, &[b"https://login.example"])
+        && response_accepted(b"https://login.example", false, true, &[]);
+    // Another `iss` though none was promised, none though it was promised, two, and none without a redirect URI of its own.
+    let response_wrong = response_accepted(b"https://login.example", false, true, &[b"https://evil.example"])
+        || response_accepted(b"https://login.example", true, true, &[])
+        || response_accepted(b"https://login.example", true, true, &[b"https://login.example", b"https://login.example"])
+        || response_accepted(b"https://login.example", false, false, &[]);
+    if !mcp_named || mcp_misled || !login_found || login_misled || !response_right || response_wrong"""),
     "merkle": ("entry_in_log", """// A log with the entries "a" and "b". The path of "a" is the leaf hash of "b".
     let log_path = [
         0x57u8, 0xeb, 0x35, 0x61, 0x5d, 0x47, 0xf3, 0x4e, 0xc7, 0x14, 0xca, 0xcd, 0xf5, 0xfd, 0x74, 0x60,

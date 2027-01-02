@@ -29,6 +29,7 @@ EXPECTED_USES = {
     "codeflow": ["ipaddr", "jws", "sha256", "tagcmp", "weburl"],
     "cose": ["cbor", "ed25519", "p256", "p256ct", "p256sign", "sha256"], "crc": [],
     "cwt": ["cbor", "cose", "ed25519", "p256sign"], "digest": ["base64", "sha256", "sha512"],
+    "dpop": ["ed25519", "ipaddr", "json", "jwk", "jws", "jwt", "sha256", "weburl"],
     "ed25519": ["sha512"], "enroll": ["ed25519", "json", "jws", "jwt", "p256", "passkey", "sha256"],
     "frames": ["binary"], "hex": [], "hkdf": ["hmac", "sha256"],
     "hkdf512": ["hmac512", "sha512"], "hmac": ["sha256", "tagcmp"], "hmac512": ["sha512", "tagcmp"],
@@ -38,6 +39,7 @@ EXPECTED_USES = {
     "httpsig": ["base64", "ed25519"], "inverse": ["numbers"], "ipaddr": ["hex"], "json": [], "jwk": ["json", "jws", "jwt", "p256", "sha256"],
     "jws": ["ed25519", "hmac", "p256", "p256ct", "p256sign", "sha256"], "jwt": ["hmac", "json", "jws"],
     "linear": ["math"], "localgate": [], "math": [], "matrix": ["linear"],
+    "mcpmeta": ["hex", "json", "weburl"],
     "merkle": ["sha256", "tagcmp"], "minisig": ["base64", "blake2b", "ed25519", "scrypt", "tagcmp"],
     "mldsa": ["sha3"],
     "mlkem": ["sha3", "tagcmp"], "numbers": [], "otp": ["hmac", "sha256"],
@@ -202,6 +204,20 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(Path("site_localgate/proofs/Lib.antt").read_text(encoding="utf-8"), init._PROOFS)
         self.assertIn("pub ruleset default_tactic = (auto, with_elements)\n",
                       Path("site_codeflow/proofs/Lib.antt").read_text(encoding="utf-8"))
+
+    def test_dpop_and_mcpmeta_bring_nothing(self):
+        for key in ("dpop", "mcpmeta"):
+            self.invoke(init.main, f"site_{key}", "--with", key)
+            self.assertEqual(add.inspect(Path(f"site_{key}"))[1], (key,))
+            self.assertIn("pub ruleset default_tactic = (auto, with_elements)\n",
+                          Path(f"site_{key}/proofs/Lib.antt").read_text(encoding="utf-8"))
+        api = Path("site_dpop/src/lib.rt").read_text(encoding="utf-8")
+        client = Path("site_mcpmeta/src/lib.rt").read_text(encoding="utf-8")
+        # What stays with the user has to be said where they read it.
+        for source, words in ((api, ("comes from your configuration", "through the whole second", "one atomic step")),
+                              (client, ("by issuer and resource together", "follow no redirect", "Store with `state`"))):
+            for text in words:
+                self.assertIn(text, source)
 
     def test_p256_starters_bring_what_they_call(self):
         for key, direct in (("p256ct", ("p256ct",)), ("p256sign", ("p256", "p256sign")),
